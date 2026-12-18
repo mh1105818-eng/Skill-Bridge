@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid gap-8 lg:grid-cols-3">
+  <section class="lg:col-span-2">
+    <h1 class="text-2xl font-semibold tracking-tight">Tailor your resume to a job</h1>
+    <p class="text-slate-600 mt-1">See your gaps, prove what you can, and get a resume built only from skills you can back up.</p>
+
+    {% if error %}
+    <div class="mt-4 rounded-lg border border-red-200 bg-red-50 text-red-800 px-4 py-3 text-sm" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form action="/analyze" method="post" enctype="multipart/form-data" class="mt-6 space-y-5 bg-white rounded-xl border border-slate-200 p-5">
+      <div>
+        <label class="block text-sm font-medium">Your resume</label>
+        <input type="file" name="resume" accept=".pdf,.docx" class="mt-2 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-indigo-700 hover:file:bg-indigo-100">
+        <p class="text-xs text-slate-500 mt-1">PDF or DOCX, up to 5 MB. Scanned PDFs can't be read.</p>
+        {% if master %}
+        <label class="mt-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" name="use_master" value="true" class="rounded"> Use my master resume ({{ master.filename }}) if no file is chosen
+        </label>
+        {% endif %}
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="block text-sm font-medium" for="job_title">Job title <span class="text-slate-400 font-normal">(optional)</span></label>
+          <input id="job_title" name="job_title" value="{{ form.job_title or '' }}" class="mt-1 w-full rounded-md border-slate-300 border px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-sm font-medium" for="company">Company <span class="text-slate-400 font-normal">(optional)</span></label>
+          <input id="company" name="company" value="{{ form.company or '' }}" class="mt-1 w-full rounded-md border-slate-300 border px-3 py-2 text-sm">
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium" for="job_text">Job description</label>
+        <textarea id="job_text" name="job_text" rows="12" required minlength="100" placeholder="Paste the full job description here" class="mt-1 w-full rounded-md border-slate-300 border px-3 py-2 text-sm font-mono">{{ form.job_text or '' }}</textarea>
+      </div>
+      <button class="w-full sm:w-auto rounded-md bg-indigo-600 px-5 py-2.5 text-white font-medium hover:bg-indigo-700">Continue</button>
+    </form>
+  </section>
+
+  <aside class="space-y-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-5">
+      <h2 class="font-semibold">How it works</h2>
+      <ol class="mt-3 space-y-2 text-sm text-slate-600 list-decimal list-inside">
+        <li>Check what personal info we'll hide from the AI</li>
+        <li>See your fit score and gaps, with evidence</li>
+        <li>Claim skills you can prove, or add them to a learning plan</li>
+        <li>Review every change before you export</li>
+      </ol>
+    </div>
+    {% if recent %}
+    <div class="bg-white rounded-xl border border-slate-200 p-5">
+      <h2 class="font-semibold">Recent</h2>
+      <ul class="mt-3 divide-y divide-slate-100 text-sm">
+        {% for a in recent %}
+        <li class="py-2 flex justify-between gap-2">
+          <a href="/analyze/{{ a.id }}" class="truncate hover:text-indigo-700">{{ a.job_title or 'Untitled job' }}{% if a.company %} · {{ a.company }}{% endif %}</a>
+          {% if a.score is not none %}<span class="text-slate-500 shrink-0">{{ a.score|round|int }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+<div class="grid gap-4 lg:grid-cols-5">
+  <article class="resume-page {{ 'compact' if app.compact }} lg:col-span-3 bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm min-w-0 break-words">
+    <h2 class="text-2xl font-bold text-center">{{ sections.name }}</h2>
+    {% if sections.contact %}<p class="text-center text-sm text-slate-600 mt-1">{{ sections.contact }}</p>{% endif %}
+    {% if sections.summary %}
+    <h3 class="mt-5 text-sm font-bold uppercase border-b border-slate-400 pb-0.5">Summary</h3>
+    <p class="mt-2 text-sm">{{ sections.summary }}</p>
+    {% endif %}
+    {% for title, key in [('Experience', 'experience'), ('Projects', 'projects')] %}{% if sections[key] %}
+    <h3 class="mt-5 text-sm font-bold uppercase border-b border-slate-400 pb-0.5">{{ title }}</h3>
+    {% for item in sections[key] %}
+    <p class="mt-3 text-sm font-semibold">{{ item.heading }}</p>
+    <ul class="mt-1 list-disc pl-5 text-sm space-y-0.5">{% for b in item.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+    {% endfor %}
+    {% endif %}{% endfor %}
+    {% for title, key in [('Education', 'education'), ('Certifications', 'certifications')] %}{% if sections[key] %}
+    <h3 class="mt-5 text-sm font-bold uppercase border-b border-slate-400 pb-0.5">{{ title }}</h3>
+    {% for line in sections[key] %}<p class="mt-1 text-sm">{{ line }}</p>{% endfor %}
+    {% endif %}{% endfor %}
+    {% if sections.skills %}
+    <h3 class="mt-5 text-sm font-bold uppercase border-b border-slate-400 pb-0.5">Skills</h3>
+    <p class="mt-2 text-sm">{{ sections.skills }}</p>
+    {% endif %}
+  </article>
+  <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 min-w-0">
+    <h3 class="font-semibold text-sm">Raw ATS text</h3>
+    <pre class="mt-3 text-xs whitespace-pre-wrap break-words max-h-[40rem] overflow-y-auto bg-slate-50 rounded-md p-3">{{ ats_text }}</pre>
+  </div>
+</div>

@@ -1,0 +1,14 @@
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+Jinja2==3.1.6
+python-multipart==0.0.37
+sqlmodel==0.0.51
+pydantic==2.14.4
+pydantic-settings==2.16.4
+pypdf==7.4.1
+python-docx==1.2.0
+reportlab==5.1.3
+httpx==0.29.0
+pytest==9.2.0
+# Optional, for nicer PDFs. Needs GTK/Pango system libraries; the app falls back to ReportLab without it.
+# weasyprint

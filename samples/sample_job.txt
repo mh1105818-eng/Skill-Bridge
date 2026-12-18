@@ -1,0 +1,20 @@
+Senior Backend Engineer - Northwind Health
+
+We are looking for a Senior Backend Engineer with 5+ years of experience.
+
+Requirements:
+- Strong Python experience
+- FastAPI or Django
+- PostgreSQL
+- Docker
+- Kubernetes
+- REST API design
+
+Nice to have:
+- AWS
+- Terraform
+- GraphQL
+
+Domain: healthcare, HIPAA, HL7
+
+Must be authorized to work in the US.

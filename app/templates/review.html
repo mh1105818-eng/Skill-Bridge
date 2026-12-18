@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Check personal info · {{ app_name }}{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold tracking-tight">Check your personal info</h1>
+<p class="text-slate-600 mt-1 max-w-2xl">These details are replaced with placeholders before anything goes to the AI, and put back only in your preview and exported files. Automatic detection isn't perfect, so please fix anything that's wrong or missing.</p>
+
+<div class="mt-6 grid gap-6 lg:grid-cols-2">
+  <form id="pii-form" action="/analyze/{{ app.id }}/start" method="post" class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+    {% for key, label in [('name','Full name'),('email','Email'),('phone','Phone'),('address','Address or location')] %}
+    <div>
+      <label class="block text-sm font-medium" for="{{ key }}">{{ label }}</label>
+      <input id="{{ key }}" name="{{ key }}" value="{{ app.pii.get(key, '') }}" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" placeholder="Not found">
+    </div>
+    {% endfor %}
+    <div>
+      <label class="block text-sm font-medium" for="links">Profile links <span class="font-normal text-slate-400">(one per line)</span></label>
+      <textarea id="links" name="links" rows="3" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">{{ app.pii.get('links', [])|join('\n') }}</textarea>
+    </div>
+    <button class="w-full sm:w-auto rounded-md bg-indigo-600 px-5 py-2.5 text-white font-medium hover:bg-indigo-700">Looks right, analyze</button>
+  </form>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-5 min-w-0">
+    <h2 class="font-semibold text-sm">What the AI will see</h2>
+    <pre id="pii-preview" class="mt-3 text-xs whitespace-pre-wrap break-words max-h-[28rem] overflow-y-auto bg-slate-50 rounded-md p-3">{{ preview }}</pre>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const form = document.getElementById('pii-form');
+  let t;
+  form.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      const r = await fetch('/analyze/{{ app.id }}/review/preview', {method: 'POST', body: new FormData(form)});
+      if (r.ok) document.getElementById('pii-preview').textContent = (await r.json()).text;
+    }, 300);
+  });
+</script>
+{% endblock %}

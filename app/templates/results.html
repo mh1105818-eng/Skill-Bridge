@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Tailored resume · {{ app_name }}{% endblock %}
+{% set tabs = [('changes', 'Changes'), ('preview', 'Preview'), ('roadmap', 'Roadmap'), ('kit', 'Application Kit'), ('export', 'Export')] %}
+{% block content %}
+<div class="flex flex-wrap items-baseline justify-between gap-2">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">{{ app.job_title or 'Tailored resume' }}</h1>
+    <p class="text-slate-600">{% if app.company %}{{ app.company }} · {% endif %}Fit score {{ app.score|round|int }}/100</p>
+  </div>
+  <form action="/analyze/{{ app.id }}/back" method="post"><button class="text-sm text-indigo-700 hover:underline">← Change skill decisions</button></form>
+</div>
+
+<nav class="mt-5 flex gap-1 overflow-x-auto border-b border-slate-200 -mx-4 px-4 sm:mx-0 sm:px-0" role="tablist">
+  {% for key, label in tabs %}
+  <a href="?tab={{ key }}" role="tab" aria-selected="{{ 'true' if tab == key else 'false' }}"
+     class="whitespace-nowrap px-3 py-2 text-sm border-b-2 {{ 'border-indigo-600 text-indigo-700 font-medium' if tab == key else 'border-transparent text-slate-600 hover:text-slate-900' }}">
+    {{ label }}{% if key == 'changes' and counts.pending %} <span class="ml-1 rounded-full bg-amber-100 text-amber-800 px-1.5 text-xs">{{ counts.pending }}</span>{% endif %}
+    {% if key == 'kit' and kit_state == 'outdated' %} <span class="ml-1 rounded-full bg-amber-100 text-amber-800 px-1.5 text-xs">outdated</span>{% endif %}
+  </a>
+  {% endfor %}
+</nav>
+
+<div class="mt-6">
+{% if tab == 'changes' %}
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-slate-600">{{ counts.accepted }} accepted · {{ counts.rejected }} rejected · {{ counts.pending }} to review{% if counts.blocked %} · {{ counts.blocked }} blocked by the claim guard{% endif %}</p>
+    {% if counts.pending %}
+    <div class="flex gap-2">
+      <button type="button" data-bulk="accept" class="bulk rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-white">Accept all</button>
+      <button type="button" data-bulk="reject" class="bulk rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-white">Reject all</button>
+    </div>
+    {% endif %}
+  </div>
+  {% if not edits %}
+  <p class="mt-6 bg-white rounded-lg border border-slate-200 p-5 text-sm text-slate-600">No changes were suggested. Your resume already reads well for this job, or there wasn't verified material to add. Claim skills or answer Impact Coach questions for more.</p>
+  {% endif %}
+  <ul class="mt-4 space-y-3">
+    {% for e in edits %}
+    <li class="edit bg-white rounded-lg border p-4 {{ 'border-red-200' if e.state == 'blocked' else 'border-slate-200' }}" data-id="{{ e.id }}" data-state="{{ e.state }}">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs text-slate-500">{{ 'Summary' if e.bullet_id == 'summary' else places.get(e.bullet_id, '') }}</p>
+        <span class="state rounded-full px-2 text-xs leading-5 {{ {'pending': 'bg-amber-100 text-amber-800', 'accepted': 'bg-emerald-100 text-emerald-800', 'rejected': 'bg-slate-100 text-slate-600', 'blocked': 'bg-red-100 text-red-800'}[e.state] }}">{{ e.state }}</span>
+      </div>
+      <p class="diff-text mt-2 text-sm leading-relaxed break-words">{% for op, text in diffs[e.id] %}{% if op == 'same' %}{{ text }}{% elif op == 'del' %}<del class="diff">{{ text }}</del>{% else %}<ins class="diff">{{ text }}</ins>{% endif %}{% endfor %}</p>
+      {% if e.reason and not e.user_edited %}<p class="mt-1 text-xs text-slate-500">{{ e.reason }}</p>{% endif %}
+      <ul class="warnings mt-2 text-xs {{ 'text-red-700' if e.state == 'blocked' else 'text-amber-700' }} list-disc list-inside">
+        {% if e.state == 'blocked' %}<li class="list-none -ml-4 font-medium">Blocked: your original stays unless you write your own version.</li>{% endif %}
+        {% for w in e.warnings %}<li>This change {{ w }}</li>{% endfor %}
+      </ul>
+      <div class="actions mt-3 flex flex-wrap gap-2">
+        <button type="button" data-action="accept" class="act rounded-md bg-emerald-600 px-3 py-1 text-sm text-white disabled:opacity-40" {% if e.state == 'blocked' %}disabled{% endif %}>Accept</button>
+        <button type="button" data-action="reject" class="act rounded-md border border-slate-300 px-3 py-1 text-sm">Reject</button>
+        <button type="button" class="open-edit rounded-md border border-slate-300 px-3 py-1 text-sm">Edit</button>
+        <button type="button" data-action="undo" class="act rounded-md px-3 py-1 text-sm text-slate-500">Undo</button>
+      </div>
+      <div class="editor mt-3" hidden>
+        <textarea class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" rows="3" maxlength="600">{{ e.revised }}</textarea>
+        <div class="mt-2 flex gap-2"><button type="button" class="save-edit rounded-md bg-indigo-600 px-3 py-1 text-sm text-white">Save my version</button>
+        <button type="button" class="cancel-edit rounded-md px-3 py-1 text-sm text-slate-500">Cancel</button></div>
+      </div>
+      <p class="msg mt-2 text-sm text-red-700" aria-live="polite"></p>
+    </li>
+    {% endfor %}
+  </ul>
+
+{% elif tab == 'preview' %}
+  {% include "_preview.html" %}
+
+{% elif tab == 'roadmap' %}
+  {% if roadmap %}
+  <p class="text-sm text-slate-600">Skills you chose to learn. These stay off your resume until you can prove them.</p>
+  <ul class="mt-4 grid gap-4 md:grid-cols-2">
+    {% for item in roadmap %}
+    <li class="bg-white rounded-xl border border-slate-200 p-5">
+      <div class="flex justify-between items-baseline gap-2"><h3 class="font-semibold">{{ item.skill }}</h3><span class="text-xs text-slate-500 shrink-0">~{{ item.est_weeks }} week{{ 's' if item.est_weeks != 1 }}</span></div>
+      <p class="text-sm text-slate-600 mt-1">{{ item.why }}</p>
+      <ol class="mt-3 text-sm list-decimal list-inside space-y-1">{% for s in item.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+      <p class="mt-3 text-sm"><span class="font-medium">Project to prove it:</span> {{ item.project_idea }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="bg-white rounded-lg border border-slate-200 p-5 text-sm text-slate-600">No skills marked to learn. Mark weak or missing skills as <strong>Learn</strong> on the decisions screen to get a plan.</p>
+  {% endif %}
+
+{% elif tab == 'kit' %}
+  {% if kit_state == 'none' %}
+  <div class="bg-white rounded-lg border border-slate-200 p-5">
+    <p class="text-sm text-slate-600">A cover letter, recruiter message and interview talking points, written from your <strong>accepted</strong> changes only. Review your changes first.</p>
+    <form action="/results/{{ app.id }}/kit" method="post" class="mt-3"><button class="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white">Create Application Kit</button></form>
+  </div>
+  {% else %}
+  {% if kit_state == 'outdated' %}
+  <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2">
+    <span>Your accepted changes have changed since this kit was written.</span>
+    <form action="/results/{{ app.id }}/kit" method="post"><button class="rounded-md bg-amber-600 px-3 py-1 text-white">Rewrite kit</button></form>
+  </div>
+  {% endif %}
+  <div class="space-y-4">
+    {% for key, title in [('cover_letter', 'Cover letter'), ('recruiter_message', 'Recruiter message')] %}
+    <div class="bg-white rounded-xl border border-slate-200 p-5">
+      <div class="flex justify-between items-center"><h3 class="font-semibold">{{ title }}</h3><button type="button" class="copy text-sm text-indigo-700" data-target="kit-{{ key }}">Copy</button></div>
+      <pre id="kit-{{ key }}" class="mt-2 whitespace-pre-wrap break-words font-sans text-sm">{{ kit[key]|replace('[NAME]', app.pii.get('name') or '[NAME]') }}</pre>
+    </div>
+    {% endfor %}
+    <div class="bg-white rounded-xl border border-slate-200 p-5">
+      <h3 class="font-semibold">Interview talking points</h3>
+      <ul class="mt-2 list-disc list-inside text-sm space-y-1">{% for p in kit.interview_points %}<li>{{ p }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+  {% endif %}
+
+{% elif tab == 'export' %}
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="bg-white rounded-xl border border-slate-200 p-5">
+      <h3 class="font-semibold">Download</h3>
+      <p class="text-sm text-slate-600 mt-1">Includes your accepted changes and your personal details.{% if counts.pending %} <span class="text-amber-700">{{ counts.pending }} change{{ 's' if counts.pending != 1 }} not reviewed yet will be left out.</span>{% endif %}</p>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <a href="/results/{{ app.id }}/export/pdf" class="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white">PDF</a>
+        <a href="/results/{{ app.id }}/export/docx" class="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white">Word (DOCX)</a>
+        <a href="/results/{{ app.id }}/export/txt" class="rounded-md border border-slate-300 px-4 py-2 text-sm">Plain text</a>
+      </div>
+      <form action="/results/{{ app.id }}/spacing" method="post" class="mt-4 flex items-center gap-3 text-sm">
+        <span>Spacing: <strong>{{ 'Compact' if app.compact else 'Normal' }}</strong></span>
+        <button class="text-indigo-700 hover:underline">Switch to {{ 'normal' if app.compact else 'compact' }}</button>
+      </form>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-5 min-w-0">
+      <h3 class="font-semibold">What an ATS reads</h3>
+      <p class="text-sm text-slate-600 mt-1">Applicant tracking systems read plain text. If something is missing here, it's missing for them.</p>
+      <pre class="mt-3 text-xs whitespace-pre-wrap break-words max-h-80 overflow-y-auto bg-slate-50 rounded-md p-3">{{ ats_text }}</pre>
+    </div>
+  </div>
+{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const base = '/results/{{ app.id }}';
+  const stateCls = {pending: 'bg-amber-100 text-amber-800', accepted: 'bg-emerald-100 text-emerald-800', rejected: 'bg-slate-100 text-slate-600', blocked: 'bg-red-100 text-red-800'};
+  function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  function render(li, res) {
+    li.dataset.state = res.state;
+    const st = li.querySelector('.state');
+    st.textContent = res.state;
+    st.className = 'state rounded-full px-2 text-xs leading-5 ' + stateCls[res.state];
+    li.querySelector('.diff-text').innerHTML = res.diff.map(([op, t]) =>
+      op === 'same' ? esc(t) : op === 'del' ? '<del class="diff">' + esc(t) + '</del>' : '<ins class="diff">' + esc(t) + '</ins>').join('');
+    const warn = li.querySelector('.warnings');
+    warn.className = 'warnings mt-2 text-xs list-disc list-inside ' + (res.state === 'blocked' ? 'text-red-700' : 'text-amber-700');
+    warn.innerHTML = (res.state === 'blocked' ? '<li class="list-none -ml-4 font-medium">Blocked: your original stays unless you write your own version.</li>' : '')
+      + res.warnings.map(w => '<li>This change ' + esc(w) + '</li>').join('');
+    li.querySelector('[data-action=accept]').disabled = res.state === 'blocked';
+    li.classList.toggle('border-red-200', res.state === 'blocked');
+    li.querySelector('.msg').textContent = '';
+  }
+  document.querySelectorAll('.edit').forEach(li => {
+    const id = li.dataset.id;
+    li.querySelectorAll('.act').forEach(b => b.addEventListener('click', async () => {
+      const res = await postJSON(base + '/edits/' + id, {action: b.dataset.action});
+      if (res.error) li.querySelector('.msg').textContent = res.error; else render(li, res);
+    }));
+    li.querySelector('.open-edit').addEventListener('click', () => { li.querySelector('.editor').hidden = false; li.querySelector('textarea').focus(); });
+    li.querySelector('.cancel-edit').addEventListener('click', () => { li.querySelector('.editor').hidden = true; });
+    li.querySelector('.save-edit').addEventListener('click', async () => {
+      const res = await postJSON(base + '/edits/' + id, {action: 'edit', text: li.querySelector('textarea').value});
+      if (res.error) { li.querySelector('.msg').textContent = res.error; return; }
+      render(li, res);
+      li.querySelector('.editor').hidden = true;
+    });
+  });
+  document.querySelectorAll('.bulk').forEach(b => b.addEventListener('click', async () => {
+    const res = await postJSON(base + '/edits', {action: b.dataset.bulk});
+    if (!res.error) location.reload();
+  }));
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(document.getElementById(b.dataset.target).textContent);
+    b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500);
+  }));
+</script>
+{% endblock %}

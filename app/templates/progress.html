@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Working… · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto bg-white rounded-xl border border-slate-200 p-6 mt-6 text-center">
+  <div id="working" {% if app.step == 'error' %}hidden{% endif %}>
+    <div class="mx-auto h-10 w-10 rounded-full border-4 border-indigo-100 border-t-indigo-600 animate-spin"></div>
+    <h1 class="mt-4 text-lg font-semibold" id="step-label" aria-live="polite">{{ STEPS.get(app.step, app.step) }}…</h1>
+    <div class="mt-4 h-2 bg-slate-100 rounded-full overflow-hidden"><div id="bar" class="h-full bg-indigo-600 transition-all duration-500" style="width:5%"></div></div>
+    <p class="mt-3 text-sm text-slate-500">This usually takes under a minute.</p>
+  </div>
+  <div id="failed" {% if app.step != 'error' %}hidden{% endif %}>
+    <h1 class="text-lg font-semibold text-red-700">Something went wrong</h1>
+    <p class="mt-2 text-sm text-slate-600" id="error-text">{{ app.error }}</p>
+    <form action="/analyze/{{ app.id }}/retry" method="post" class="mt-4"><button class="rounded-md bg-indigo-600 px-4 py-2 text-white text-sm">Try again</button></form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (async function poll() {
+    try {
+      const r = await fetch('/analyze/{{ app.id }}/status');
+      const s = await r.json();
+      document.getElementById('step-label').textContent = s.label + '…';
+      document.getElementById('bar').style.width = Math.max(5, s.progress * 100) + '%';
+      if (s.step === 'error') {
+        document.getElementById('working').hidden = true;
+        document.getElementById('failed').hidden = false;
+        document.getElementById('error-text').textContent = s.error;
+        return;
+      }
+      if (s.finished) { location.reload(); return; }
+    } catch (e) { /* network blip: keep polling */ }
+    setTimeout(poll, 1200);
+  })();
+</script>
+{% endblock %}

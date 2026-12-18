@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Your fit · {{ app_name }}{% endblock %}
+{% set cat_names = {'must': 'Must-have skills', 'nice': 'Nice-to-have skills', 'domain': 'Domain keywords'} %}
+{% set badge = {'matched': 'bg-emerald-100 text-emerald-800', 'weak': 'bg-amber-100 text-amber-800', 'missing': 'bg-rose-100 text-rose-800'} %}
+{% block content %}
+<div class="flex flex-wrap items-baseline justify-between gap-2">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">{{ app.job_title or 'Your fit' }}</h1>
+    {% if app.company %}<p class="text-slate-600">{{ app.company }}</p>{% endif %}
+  </div>
+</div>
+
+{% if failed_dealbreakers %}
+<div class="mt-4 rounded-lg border-2 border-red-300 bg-red-50 px-4 py-3 text-red-900" role="alert">
+  <p class="font-semibold">Possible dealbreaker{{ 's' if failed_dealbreakers|length > 1 }}</p>
+  <ul class="mt-1 text-sm list-disc list-inside">{% for d in failed_dealbreakers %}<li>{{ d.requirement }}{% if d.note %}: {{ d.note }}{% endif %}</li>{% endfor %}</ul>
+  <p class="text-xs mt-2">This doesn't change your score, but the employer may screen you out on it.</p>
+</div>
+{% endif %}
+
+<div class="mt-6 grid gap-4 md:grid-cols-3">
+  <div class="bg-white rounded-xl border border-slate-200 p-5 md:row-span-2">
+    <p class="text-sm text-slate-500">Fit score</p>
+    <p class="text-5xl font-semibold tracking-tight mt-1"><span id="score">{{ breakdown.total|round|int }}</span><span class="text-xl text-slate-400">/100</span></p>
+    <p class="text-sm text-slate-600 mt-2" id="projected-line" {% if projected|round|int <= breakdown.total|round|int %}hidden{% endif %}>Prove your weak must-haves to reach about <strong id="projected">{{ projected|round|int }}</strong>.</p>
+    <p class="text-sm text-slate-600 mt-2">Claiming a skill you can prove counts it as matched.</p>
+    <div class="mt-5 space-y-3">
+      {% for cat in ['must', 'nice', 'domain'] %}{% set c = breakdown.categories.get(cat) %}
+      <div>
+        <div class="flex justify-between text-xs text-slate-600"><span>{{ cat_names[cat] }}</span>
+          <span>{% if c %}{{ '%.1f'|format(c.points) }} / {{ c.weight|round|int }}{% else %}none listed{% endif %}</span></div>
+        <div class="mt-1 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-indigo-500" style="width:{{ (c.ratio * 100) if c else 0 }}%"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="text-xs text-slate-400 mt-4">Matched = 1, weak = ½, missing = 0. Calculated by the app, not the AI.</p>
+  </div>
+
+  {% for key, title in [('experience', 'Experience'), ('seniority', 'Seniority')] %}{% set r = analysis[key] %}
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <div class="flex justify-between items-baseline"><p class="text-sm text-slate-500">{{ title }}</p><p class="text-2xl font-semibold">{{ r.score }}</p></div>
+    <p class="font-medium mt-1">{{ r.label }}</p>
+    <p class="text-sm text-slate-600">{{ r.note }}</p>
+  </div>
+  {% endfor %}
+
+  <div class="bg-white rounded-xl border border-slate-200 p-5 md:col-span-2">
+    <p class="text-sm text-slate-500">Eligibility</p>
+    {% if analysis.dealbreakers %}
+    <ul class="mt-2 space-y-1 text-sm">
+      {% for d in analysis.dealbreakers %}
+      <li class="flex gap-2"><span class="shrink-0 rounded px-1.5 text-xs leading-5 {{ {'met': 'bg-emerald-100 text-emerald-800', 'unclear': 'bg-slate-100 text-slate-700', 'failed': 'bg-red-100 text-red-800'}[d.status] }}">{{ d.status }}</span><span>{{ d.requirement }}{% if d.note %} <span class="text-slate-500">· {{ d.note }}</span>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="mt-2 text-sm text-slate-600">No hard requirements found.</p>{% endif %}
+  </div>
+</div>
+
+<section class="mt-8">
+  <h2 class="text-lg font-semibold">Skills</h2>
+  <p class="text-sm text-slate-600">For each weak or missing skill, <strong>Claim</strong> it if you can prove it, or <strong>Learn</strong> it to add it to your roadmap. Only claimed skills can go on your resume.</p>
+  {% for cat in ['must', 'nice', 'domain'] %}{% set items = matches|selectattr('category', 'equalto', cat)|list %}
+  {% if items %}
+  <h3 class="mt-5 text-sm font-semibold uppercase tracking-wide text-slate-500">{{ cat_names[cat] }}</h3>
+  <ul class="mt-2 space-y-2">
+    {% for m in items %}{% set d = decisions.get(m.skill|lower) %}
+    <li class="skill bg-white rounded-lg border border-slate-200 p-4" data-skill="{{ m.skill }}">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-medium">{{ m.skill }}</span>
+        <span class="rounded-full px-2 text-xs leading-5 {{ badge[m.status] }}">{{ m.status }}</span>
+        {% if d and d.choice == 'claim' %}<span class="decision-tag rounded-full px-2 text-xs leading-5 bg-indigo-100 text-indigo-800">claimed</span>
+        {% elif d and d.choice == 'learn' %}<span class="decision-tag rounded-full px-2 text-xs leading-5 bg-sky-100 text-sky-800">learning</span>{% endif %}
+      </div>
+      {% if m.evidence %}<p class="mt-1 text-sm text-slate-600 break-words">“{{ m.evidence }}”</p>{% endif %}
+      {% if m.note %}<p class="mt-1 text-xs text-slate-500">{{ m.note }}</p>{% endif %}
+      {% if m.status != 'matched' %}
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" class="btn-claim rounded-md border border-indigo-300 px-3 py-1 text-sm text-indigo-700 hover:bg-indigo-50">Claim</button>
+        <button type="button" class="btn-learn rounded-md border border-sky-300 px-3 py-1 text-sm text-sky-700 hover:bg-sky-50">Learn</button>
+        <button type="button" class="btn-clear rounded-md px-3 py-1 text-sm text-slate-500 hover:text-slate-800">Clear</button>
+      </div>
+      <div class="claim-form mt-3 space-y-2" {% if not (d and d.choice == 'claim') %}hidden{% endif %}>
+        <label class="block text-sm">How did you use {{ m.skill }}? Be specific: what you built and what it did.
+          <textarea class="proof mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" rows="2" maxlength="1000">{{ d.proof if d else '' }}</textarea></label>
+        <label class="block text-sm">Where did you use this?
+          <select class="used-at mt-1 w-full sm:w-auto rounded-md border border-slate-300 px-3 py-2 text-sm">
+            <option value="">Choose a job or project</option>
+            {% for pid, label in places %}<option value="{{ pid }}" {% if d and d.used_at == pid %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select></label>
+        <button type="button" class="btn-save-claim rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white">Save claim</button>
+        <p class="msg text-sm text-red-700" aria-live="polite"></p>
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endfor %}
+</section>
+
+{% if questions %}
+<section class="mt-8">
+  <h2 class="text-lg font-semibold">Impact Coach</h2>
+  <p class="text-sm text-slate-600">Numbers make bullets stronger, but only real ones. Answer what you can; leave the rest blank. Only your answers can add numbers to your resume.</p>
+  <ul class="mt-3 space-y-3">
+    {% for q in questions %}{% set a = answers.get(q.bullet_id) %}
+    <li class="bg-white rounded-lg border border-slate-200 p-4">
+      <p class="text-sm text-slate-500 break-words">{{ q.bullet }}</p>
+      <label class="block mt-2 text-sm font-medium">{{ q.question }}
+        <input class="metric mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-normal" data-bullet="{{ q.bullet_id }}" maxlength="300" value="{{ a.answer if a else '' }}" placeholder="e.g. cut report time from 2 hours to 10 minutes"></label>
+      <p class="saved text-xs text-emerald-700 mt-1" aria-live="polite"></p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<form action="/analyze/{{ app.id }}/generate" method="post" class="mt-8 sticky bottom-0 bg-slate-50/95 backdrop-blur py-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+  <p class="text-sm text-slate-600">Next: we'll suggest edits using only matched and claimed skills. You review every one.</p>
+  <button class="w-full sm:w-auto rounded-md bg-indigo-600 px-5 py-2.5 text-white font-medium hover:bg-indigo-700">Build tailored resume</button>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+  const base = '/analyze/{{ app.id }}';
+  function setTag(li, text, cls) {
+    li.querySelector('.decision-tag')?.remove();
+    if (!text) return;
+    const s = document.createElement('span');
+    s.className = 'decision-tag rounded-full px-2 text-xs leading-5 ' + cls;
+    s.textContent = text;
+    li.querySelector('.flex').appendChild(s);
+  }
+  async function decide(li, body) {
+    const res = await postJSON(base + '/decision', {skill: li.dataset.skill, ...body});
+    if (res.error) { li.querySelector('.msg').textContent = res.error; return false; }
+    document.getElementById('score').textContent = Math.round(res.score);
+    document.getElementById('projected').textContent = Math.round(res.projected);
+    document.getElementById('projected-line').hidden = Math.round(res.projected) <= Math.round(res.score);
+    li.querySelector('.msg').textContent = '';
+    return true;
+  }
+  document.querySelectorAll('.skill').forEach(li => {
+    li.querySelector('.btn-claim')?.addEventListener('click', () => { li.querySelector('.claim-form').hidden = false; li.querySelector('.proof').focus(); });
+    li.querySelector('.btn-learn')?.addEventListener('click', async () => {
+      if (await decide(li, {choice: 'learn'})) { li.querySelector('.claim-form').hidden = true; setTag(li, 'learning', 'bg-sky-100 text-sky-800'); }
+    });
+    li.querySelector('.btn-clear')?.addEventListener('click', async () => {
+      if (await decide(li, {choice: 'clear'})) { li.querySelector('.claim-form').hidden = true; setTag(li, null); }
+    });
+    li.querySelector('.btn-save-claim')?.addEventListener('click', async () => {
+      const ok = await decide(li, {choice: 'claim', proof: li.querySelector('.proof').value, used_at: li.querySelector('.used-at').value});
+      if (ok) setTag(li, 'claimed', 'bg-indigo-100 text-indigo-800');
+    });
+  });
+  document.querySelectorAll('.metric').forEach(input => {
+    input.addEventListener('change', async () => {
+      const res = await postJSON(base + '/metric', {bullet_id: input.dataset.bullet, answer: input.value});
+      input.closest('li').querySelector('.saved').textContent = res.error || 'Saved';
+    });
+  });
+</script>
+{% endblock %}

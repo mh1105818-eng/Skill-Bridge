@@ -1,0 +1,10 @@
+/* A few styles Tailwind's CDN build doesn't cover. */
+[hidden] { display: none !important; }
+del.diff { background: #ffe4e6; color: #9f1239; text-decoration: line-through; }
+ins.diff { background: #d1fae5; color: #065f46; text-decoration: none; }
+.resume-page { font-family: Helvetica, Arial, sans-serif; }
+.resume-page.compact { font-size: 0.9em; line-height: 1.3; }
+@media print {
+  header, footer, nav, .no-print { display: none !important; }
+  main { padding: 0 !important; max-width: none !important; }
+}

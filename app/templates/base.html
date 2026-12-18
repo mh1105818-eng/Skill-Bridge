@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+  <header class="bg-white border-b border-slate-200">
+    <nav class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
+      <a href="/" class="font-semibold text-indigo-700 tracking-tight">{{ app_name }}</a>
+      <div class="flex items-center gap-4 text-sm">
+        <a href="/" class="hover:text-indigo-700">New analysis</a>
+        <a href="/applications" class="hover:text-indigo-700">Applications</a>
+      </div>
+    </nav>
+  </header>
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-8">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="text-center text-xs text-slate-400 py-6">Your resume stays on this computer. Personal details are removed before anything goes to the AI.</footer>
+  <script src="/static/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

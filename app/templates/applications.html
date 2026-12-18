@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Applications · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-baseline justify-between gap-3">
+  <h1 class="text-2xl font-semibold tracking-tight">Applications</h1>
+  <a href="/" class="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white">New analysis</a>
+</div>
+
+{% if error %}<div class="mt-4 rounded-lg border border-red-200 bg-red-50 text-red-800 px-4 py-3 text-sm" role="alert">{{ error }}</div>{% endif %}
+{% if saved %}<div class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 px-4 py-3 text-sm">Master resume saved.</div>{% endif %}
+
+<section class="mt-6 bg-white rounded-xl border border-slate-200 p-5">
+  <h2 class="font-semibold">Master resume</h2>
+  <p class="text-sm text-slate-600 mt-1">{% if master %}Saved: <strong>{{ master.filename }}</strong>, updated {{ master.updated_at.strftime('%b %d, %Y') }}. Each new application starts from a copy.{% else %}Save the resume you start every application from, so you don't have to upload it each time.{% endif %}</p>
+  <form action="/master-resume" method="post" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-center gap-3">
+    <input type="file" name="resume" accept=".pdf,.docx" required class="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-indigo-700">
+    <button class="rounded-md border border-slate-300 px-3 py-1.5 text-sm">{{ 'Replace' if master else 'Save' }}</button>
+  </form>
+</section>
+
+<div class="mt-6 flex gap-2 overflow-x-auto text-sm -mx-4 px-4 sm:mx-0 sm:px-0">
+  <a href="/applications" class="rounded-full px-3 py-1 whitespace-nowrap {{ 'bg-indigo-600 text-white' if not filter else 'bg-white border border-slate-200' }}">All</a>
+  {% for s in STATUSES %}<a href="?status={{ s }}" class="rounded-full px-3 py-1 whitespace-nowrap capitalize {{ 'bg-indigo-600 text-white' if filter == s else 'bg-white border border-slate-200' }}">{{ s }}</a>{% endfor %}
+</div>
+
+{% if apps %}
+<ul class="mt-4 space-y-2">
+  {% for a in apps %}
+  <li class="bg-white rounded-lg border border-slate-200 p-4 flex flex-wrap items-center gap-3 justify-between">
+    <div class="min-w-0">
+      <a href="/analyze/{{ a.id }}" class="font-medium hover:text-indigo-700 break-words">{{ a.job_title or 'Untitled job' }}</a>
+      <p class="text-sm text-slate-500">{% if a.company %}{{ a.company }} · {% endif %}{{ a.created_at.strftime('%b %d, %Y') }}
+        {% if a.step == 'error' %}· <span class="text-red-700">failed</span>{% elif a.step not in ('ready', 'done') %}· {{ STEPS.get(a.step, a.step) }}{% endif %}</p>
+    </div>
+    <div class="flex items-center gap-3">
+      {% if a.score is not none %}<span class="text-lg font-semibold">{{ a.score|round|int }}</span>{% endif %}
+      <form action="/applications/{{ a.id }}/status" method="post">
+        <select name="status" onchange="this.form.submit()" aria-label="Status" class="rounded-md border border-slate-300 px-2 py-1 text-sm capitalize">
+          {% for s in STATUSES %}<option value="{{ s }}" {% if a.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </form>
+      <form action="/applications/{{ a.id }}/delete" method="post" class="delete-form"><button class="text-sm text-slate-400 hover:text-red-700">Delete</button></form>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="mt-4 bg-white rounded-lg border border-slate-200 p-5 text-sm text-slate-600">No applications{% if filter %} with status “{{ filter }}”{% endif %} yet.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  // Two-step delete instead of a browser confirm dialog.
+  document.querySelectorAll('.delete-form').forEach(f => f.addEventListener('submit', e => {
+    const b = f.querySelector('button');
+    if (b.dataset.armed) return;
+    e.preventDefault();
+    b.dataset.armed = '1';
+    b.textContent = 'Click again to delete';
+    b.classList.add('text-red-700');
+    setTimeout(() => { delete b.dataset.armed; b.textContent = 'Delete'; b.classList.remove('text-red-700'); }, 4000);
+  }));
+</script>
+{% endblock %}
