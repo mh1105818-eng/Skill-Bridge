@@ -1,15 +1,29 @@
 from collections.abc import Iterator
 
 from sqlalchemy import event, inspect, text
+from sqlalchemy.pool import NullPool
 from sqlmodel import Session, SQLModel, create_engine
 
-from app.config import get_settings
+from app.config import ON_VERCEL, get_settings
 
 settings = get_settings()
-_connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-engine = create_engine(settings.database_url, connect_args=_connect_args)
 
-if settings.database_url.startswith("sqlite"):
+
+def _normalize_url(url: str) -> str:
+    """Hosted Postgres (Neon, Supabase) hands out postgres:// URLs; SQLAlchemy needs the psycopg 3 driver named."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+_url = _normalize_url(settings.database_url)
+_connect_args = {"check_same_thread": False} if _url.startswith("sqlite") else {}
+# Serverless instances freeze between requests, so pooled connections go stale; open one per request there.
+_pool_args = {"poolclass": NullPool} if ON_VERCEL else {"pool_pre_ping": True}
+engine = create_engine(_url, connect_args=_connect_args, **_pool_args)
+
+if _url.startswith("sqlite"):
     @event.listens_for(engine, "connect")
     def _sqlite_pragmas(dbapi_conn, _):
         cur = dbapi_conn.cursor()

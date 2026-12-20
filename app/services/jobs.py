@@ -30,6 +30,8 @@ def submit(fn, app_id: int) -> None:
 
 def recover_interrupted() -> None:
     """Jobs don't survive a restart; mark them failed so the user can retry."""
+    if ON_VERCEL:
+        return  # instances cold-start constantly and share one database; this would fail jobs still running elsewhere
     with Session(engine) as session:
         for app in session.exec(select(Application).where(Application.step.in_(RUNNING_STEPS))):
             app.step = "error"

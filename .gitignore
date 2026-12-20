@@ -9,3 +9,6 @@ __pycache__/
 
 .vercel
 .env*
+.env.local
+.env*.local
+.vercel
