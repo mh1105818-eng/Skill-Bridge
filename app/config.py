@@ -12,7 +12,8 @@ _DEFAULT_DB = Path("/tmp/skillbridge.db") if ON_VERCEL else BASE_DIR / "skillbri
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", extra="ignore")
+    # Strip whitespace: values pasted into dashboards or `vercel env add` often carry a trailing newline.
+    model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", extra="ignore", str_strip_whitespace=True)
 
     app_name: str = "SkillBridge Resume"
     database_url: str = f"sqlite:///{_DEFAULT_DB.as_posix()}"
