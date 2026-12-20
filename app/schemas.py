@@ -132,13 +132,20 @@ class RoadmapItem(BaseModel):
     steps: list[str]
     project_idea: str
     est_weeks: int = Field(ge=1, le=52)
+    interview_tip: str = ""  # how to talk about it honestly while still learning
 
 
 class Roadmap(BaseModel):
     items: list[RoadmapItem] = Field(default_factory=list)
 
 
+class InterviewQuestion(BaseModel):
+    question: str
+    kind: Literal["strength", "gap"]
+
+
 class ApplicationKit(BaseModel):
     cover_letter: str
     recruiter_message: str
-    interview_points: list[str]
+    interview_questions: list[InterviewQuestion] = Field(default_factory=list)
+    interview_points: list[str] = Field(default_factory=list)  # kits saved before interview_questions

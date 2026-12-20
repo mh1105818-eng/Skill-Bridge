@@ -287,7 +287,9 @@ def edits_signature(session: Session, app_id: int) -> str:
 
 def build_kit(session: Session, app: Application) -> ApplicationKit:
     resume = final_resume(session, app)
-    kit = get_provider().run("kit", {"resume": resume.model_dump(), "job": app.job_parsed}, ApplicationKit)
+    learn = [d.skill for d in decisions_for(session, app.id) if d.choice == "learn"]
+    kit = get_provider().run("kit", {"resume": resume.model_dump(), "job": app.job_parsed, "learn_skills": learn},
+                             ApplicationKit)
     app.kit = kit.model_dump()
     app.kit_edits_signature = edits_signature(session, app.id)
     session.add(app)

@@ -220,3 +220,15 @@ def _pdf_reportlab(resume: ParsedResume, pii: dict, compact: bool) -> bytes:
 
 def to_pdf(resume: ParsedResume, pii: dict, compact: bool = False) -> bytes:
     return _pdf_weasyprint(resume, pii, compact) or _pdf_reportlab(resume, pii, compact)
+
+
+def check_pdf(resume: ParsedResume, pii: dict, compact: bool = False) -> list[str]:
+    """Export the PDF, read its text back, and list any locked fact that didn't survive."""
+    from app.services.parsers import _pdf_text, clean_text
+    from app.services.text_utils import normalize
+
+    text = normalize(clean_text(_pdf_text(to_pdf(resume, pii, compact))))
+    facts = [x for j in resume.experience for x in (j.employer, j.title, j.start, j.end)]
+    facts += [x for e in resume.education for x in (e.degree, e.institution, e.start, e.end)]
+    facts += resume.certifications
+    return [f for f in dict.fromkeys(f.strip() for f in facts) if f and normalize(f) not in text]

@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from sqlmodel import Session, select
 
+from app.config import ON_VERCEL
 from app.database import engine
 from app.models import Application
 
@@ -16,7 +17,8 @@ _pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="skillbridge-job")
 RUNNING_STEPS = {"queued", "parsing_resume", "parsing_job", "matching", "scoring", "generating"}
 
 # Tests set this to run jobs inline, so results are ready when the request returns.
-run_inline = False
+# Serverless functions freeze after responding, so background threads never finish there.
+run_inline = ON_VERCEL
 
 
 def submit(fn, app_id: int) -> None:

@@ -8,9 +8,10 @@ from sqlmodel import Session, select
 from app.database import get_session
 from app.models import ResumeEdit
 from app.schemas import ParsedJob, ParsedResume
-from app.services import claim_guard, export, pipeline
+from app.services import claim_guard, export, pipeline, scoring
 from app.services.ai.base import AIError
 from app.services.diff import word_diff
+from app.services.text_utils import mentions
 from app.web import get_app_or_404, templates
 
 router = APIRouter()
@@ -52,19 +53,32 @@ def results(request: Request, app_id: int, tab: str = "changes", session: Sessio
             places[b.id] = label
     edits = _edits(session, app_id)
     final = pipeline.final_resume(session, app)
+    job = ParsedJob.model_validate(app.job_parsed)
+    skills = pipeline.job_skills(job)
+    tier = {d.skill.lower(): d.category for d in pipeline.decisions_for(session, app_id)}
+    roadmap = [i | {"priority": "Learn first" if tier.get(i["skill"].lower()) == "must" else "High-value bonus"}
+               for i in (app.roadmap or {}).get("items", [])]
+    roadmap.sort(key=lambda i: i["priority"] != "Learn first")
+    kit = app.kit
+    if kit and not kit.get("interview_questions"):  # kits saved before questions had a kind
+        kit = kit | {"interview_questions": [{"question": p, "kind": "strength"} for p in kit.get("interview_points", [])]}
     return templates.TemplateResponse(request, "results.html", {
         "app": app,
-        "tab": tab if tab in ("changes", "preview", "roadmap", "kit", "export") else "changes",
+        "tab": tab if tab in ("studio", "roadmap", "kit") else "studio",
+        "view": "ats" if request.query_params.get("view") == "ats" else "resume",
         "edits": edits,
         "diffs": {e.id: word_diff(e.original, e.revised) for e in edits},
+        "keywords": {e.id: [s for s in skills if mentions(e.revised, s) and not mentions(e.original, s)] for e in edits},
         "places": places,
         "counts": {s: sum(1 for e in edits if e.state == s) for s in ("pending", "accepted", "rejected", "blocked")},
+        "base_score": scoring.score(scoring.effective_statuses(app.analysis["matches"], set())).total,
         "sections": export.sections(final, app.pii),
         "ats_text": export.to_text(final, app.pii),
-        "roadmap": (app.roadmap or {}).get("items", []),
-        "kit": app.kit,
+        "export_missing": export.check_pdf(final, app.pii, app.compact),
+        "roadmap": roadmap,
+        "kit": kit,
         "kit_state": _kit_state(session, app),
-        "job": ParsedJob.model_validate(app.job_parsed),
+        "job": job,
     })
 
 
@@ -104,8 +118,10 @@ async def update_edit(app_id: int, edit_id: int, request: Request, session: Sess
         return JSONResponse({"error": "Unknown action."}, status_code=400)
     session.add(edit)
     session.commit()
+    skills = pipeline.job_skills(ParsedJob.model_validate(app.job_parsed))
     return {"state": edit.state, "revised": edit.revised, "warnings": edit.warnings,
-            "diff": word_diff(edit.original, edit.revised), "kit_state": _kit_state(session, app)}
+            "diff": word_diff(edit.original, edit.revised), "kit_state": _kit_state(session, app),
+            "keywords": [s for s in skills if mentions(edit.revised, s) and not mentions(edit.original, s)]}
 
 
 @router.post("/results/{app_id}/edits")
@@ -132,7 +148,9 @@ def preview(request: Request, app_id: int, session: Session = Depends(get_sessio
         return HTMLResponse("Not ready", status_code=404)
     final = pipeline.final_resume(session, app)
     return templates.TemplateResponse(request, "_preview.html", {
-        "app": app, "sections": export.sections(final, app.pii), "ats_text": export.to_text(final, app.pii)})
+        "app": app, "sections": export.sections(final, app.pii), "ats_text": export.to_text(final, app.pii),
+        "view": "ats" if request.query_params.get("view") == "ats" else "resume",
+        "export_missing": export.check_pdf(final, app.pii, app.compact)})
 
 
 @router.post("/results/{app_id}/kit")
@@ -154,7 +172,7 @@ def spacing(app_id: int, session: Session = Depends(get_session)):
         app.compact = not app.compact
         session.add(app)
         session.commit()
-    return RedirectResponse(f"/results/{app_id}?tab=export", status_code=303)
+    return RedirectResponse(f"/results/{app_id}?tab=studio", status_code=303)
 
 
 def _filename(app, ext: str) -> str:

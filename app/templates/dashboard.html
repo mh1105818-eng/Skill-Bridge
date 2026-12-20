@@ -1,163 +1,266 @@
 {% extends "base.html" %}
-{% block title %}Your fit · {{ app_name }}{% endblock %}
-{% set cat_names = {'must': 'Must-have skills', 'nice': 'Nice-to-have skills', 'domain': 'Domain keywords'} %}
-{% set badge = {'matched': 'bg-emerald-100 text-emerald-800', 'weak': 'bg-amber-100 text-amber-800', 'missing': 'bg-rose-100 text-rose-800'} %}
+{% from "_ui.html" import steps, eyebrow, arrow, check_icon, warn_icon %}
+{% set nav = 'new' %}
+{% set cat_names = {'must': 'Must-have', 'nice': 'Nice-to-have', 'domain': 'Domain keyword'} %}
+{% set icon = {'matched': '✓', 'weak': '◐', 'missing': '✕'} %}
+{% set ring = 439.8 %}
+{% block title %}Your match · {{ app_name }}{% endblock %}
 {% block content %}
-<div class="flex flex-wrap items-baseline justify-between gap-2">
+<div class="flex flex-col gap-6">
+<div class="flex flex-wrap items-end justify-between gap-4">
   <div>
-    <h1 class="text-2xl font-semibold tracking-tight">{{ app.job_title or 'Your fit' }}</h1>
-    {% if app.company %}<p class="text-slate-600">{{ app.company }}</p>{% endif %}
+    {{ eyebrow('Steps 2–3 of 4' ~ (' · ' ~ app.job_title if app.job_title else '') ~ (' at ' ~ app.company if app.company else '')) }}
+    <h1 class="m-0 font-display text-[30px] sm:text-[34px] leading-tight font-bold tracking-[-0.02em]">Your match results</h1>
   </div>
+  {{ steps(3) }}
 </div>
 
 {% if failed_dealbreakers %}
-<div class="mt-4 rounded-lg border-2 border-red-300 bg-red-50 px-4 py-3 text-red-900" role="alert">
-  <p class="font-semibold">Possible dealbreaker{{ 's' if failed_dealbreakers|length > 1 }}</p>
-  <ul class="mt-1 text-sm list-disc list-inside">{% for d in failed_dealbreakers %}<li>{{ d.requirement }}{% if d.note %}: {{ d.note }}{% endif %}</li>{% endfor %}</ul>
-  <p class="text-xs mt-2">This doesn't change your score, but the employer may screen you out on it.</p>
+<div role="alert" class="flex gap-3 items-start p-4 rounded-xl bg-rose-50 border-2 border-rose-200 text-rose-900">
+  {{ warn_icon('#BE123C') }}
+  <div class="text-sm">
+    <p class="m-0 font-semibold">Possible dealbreaker{{ 's' if failed_dealbreakers|length > 1 }}</p>
+    <ul class="mt-1 mb-0 pl-4">{% for d in failed_dealbreakers %}<li>{{ d.requirement }}{% if d.note %}: {{ d.note }}{% endif %}</li>{% endfor %}</ul>
+    <p class="mt-2 mb-0 text-xs">This doesn't change your score, but the employer may screen you out on it.</p>
+  </div>
 </div>
 {% endif %}
 
-<div class="mt-6 grid gap-4 md:grid-cols-3">
-  <div class="bg-white rounded-xl border border-slate-200 p-5 md:row-span-2">
-    <p class="text-sm text-slate-500">Fit score</p>
-    <p class="text-5xl font-semibold tracking-tight mt-1"><span id="score">{{ breakdown.total|round|int }}</span><span class="text-xl text-slate-400">/100</span></p>
-    <p class="text-sm text-slate-600 mt-2" id="projected-line" {% if projected|round|int <= breakdown.total|round|int %}hidden{% endif %}>Prove your weak must-haves to reach about <strong id="projected">{{ projected|round|int }}</strong>.</p>
-    <p class="text-sm text-slate-600 mt-2">Claiming a skill you can prove counts it as matched.</p>
-    <div class="mt-5 space-y-3">
-      {% for cat in ['must', 'nice', 'domain'] %}{% set c = breakdown.categories.get(cat) %}
-      <div>
-        <div class="flex justify-between text-xs text-slate-600"><span>{{ cat_names[cat] }}</span>
-          <span>{% if c %}{{ '%.1f'|format(c.points) }} / {{ c.weight|round|int }}{% else %}none listed{% endif %}</span></div>
-        <div class="mt-1 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-indigo-500" style="width:{{ (c.ratio * 100) if c else 0 }}%"></div></div>
+<div class="flex flex-wrap gap-6">
+  <section aria-labelledby="scoreH" class="card flex-[2_1_560px] min-w-0 p-5 sm:p-7 box-border flex flex-wrap gap-8 items-center">
+    <div class="relative w-[168px] h-[168px] flex-none mx-auto sm:mx-0">
+      <svg id="ring" role="img" aria-label="Fit score {{ breakdown.total|round|int }} out of 100" width="168" height="168" viewBox="0 0 168 168">
+        <circle cx="84" cy="84" r="70" fill="none" stroke="#E2E8F0" stroke-width="14"/>
+        <circle id="ring-arc" cx="84" cy="84" r="70" fill="none" stroke="#0F766E" stroke-width="14" stroke-linecap="round" stroke-dasharray="{{ (breakdown.total / 100 * ring)|round(1) }} {{ ring }}" transform="rotate(-90 84 84)" style="transition: stroke-dasharray .5s"/>
+      </svg>
+      <div class="absolute inset-0 flex flex-col items-center justify-center">
+        <span id="score" class="font-display text-[46px] font-bold leading-none">{{ breakdown.total|round|int }}</span>
+        <span class="text-[13px] text-slate-500 mt-1">out of 100</span>
       </div>
-      {% endfor %}
     </div>
-    <p class="text-xs text-slate-400 mt-4">Matched = 1, weak = ½, missing = 0. Calculated by the app, not the AI.</p>
-  </div>
+    <div class="flex-[1_1_300px] min-w-0 flex flex-col gap-4">
+      <div>
+        <h2 id="scoreH" class="m-0 mb-1 font-display text-xl font-semibold">Overall fit score</h2>
+        <p class="m-0 text-sm text-slate-600">
+          {% if breakdown.total >= 75 %}A strong match.{% elif breakdown.total >= 50 %}A good base.{% else %}Some real gaps.{% endif %}
+          <span id="projected-line" {% if projected|round|int <= breakdown.total|round|int %}hidden{% endif %}>Proving your weak must-haves could raise it to <strong id="projected" class="text-teal-700">{{ projected|round|int }}</strong>.</span>
+          Claiming a skill you can prove counts it as matched.
+        </p>
+      </div>
+      <div class="flex flex-col gap-3">
+        {% for cat, label in [('must', 'Must-have skills'), ('nice', 'Nice-to-have skills'), ('domain', 'Domain keywords')] %}{% set c = breakdown.categories.get(cat) %}
+        {% set items = matches|selectattr('category', 'equalto', cat)|list %}
+        <div>
+          <div class="flex justify-between text-[13px] mb-1.5"><span class="font-semibold">{{ label }}</span>
+            <span class="text-slate-600">{% if c %}{{ items|selectattr('status', 'equalto', 'matched')|list|length }} of {{ items|length }} matched · {{ '%.1f'|format(c.points) }}/{{ c.weight|round|int }} pts{% else %}none listed{% endif %}</span></div>
+          <div class="h-2 rounded-full bg-slate-200"><div class="h-full rounded-full bg-teal-700" style="width: {{ ((c.ratio * 100) if c else 0)|round(1) }}%"></div></div>
+        </div>
+        {% endfor %}
+        {% for key, label in [('experience', 'Experience level'), ('seniority', 'Seniority & eligibility')] %}{% set r = analysis[key] %}
+        {% set amber = r.score < 100 or (key == 'seniority' and analysis.dealbreakers|rejectattr('status', 'equalto', 'met')|list) %}
+        <div>
+          <div class="flex justify-between text-[13px] mb-1.5"><span class="font-semibold">{{ label }}</span>
+            <span class="{{ 'text-amber-700' if amber else 'text-slate-600' }}">{{ r.label }}{% if key == 'seniority' and analysis.dealbreakers|rejectattr('status', 'equalto', 'met')|list %} · {{ analysis.dealbreakers|rejectattr('status', 'equalto', 'met')|list|length }} to check{% endif %}</span></div>
+          <div class="h-2 rounded-full bg-slate-200"><div class="h-full rounded-full {{ 'bg-amber-600' if amber else 'bg-teal-700' }}" style="width: {{ r.score }}%"></div></div>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="m-0 text-xs text-slate-500">The score counts skills only (matched 1, weak ½, missing 0) and is calculated by the app, not the AI. Experience and seniority are shown separately.</p>
+    </div>
+  </section>
 
-  {% for key, title in [('experience', 'Experience'), ('seniority', 'Seniority')] %}{% set r = analysis[key] %}
-  <div class="bg-white rounded-xl border border-slate-200 p-5">
-    <div class="flex justify-between items-baseline"><p class="text-sm text-slate-500">{{ title }}</p><p class="text-2xl font-semibold">{{ r.score }}</p></div>
-    <p class="font-medium mt-1">{{ r.label }}</p>
-    <p class="text-sm text-slate-600">{{ r.note }}</p>
-  </div>
-  {% endfor %}
-
-  <div class="bg-white rounded-xl border border-slate-200 p-5 md:col-span-2">
-    <p class="text-sm text-slate-500">Eligibility</p>
-    {% if analysis.dealbreakers %}
-    <ul class="mt-2 space-y-1 text-sm">
-      {% for d in analysis.dealbreakers %}
-      <li class="flex gap-2"><span class="shrink-0 rounded px-1.5 text-xs leading-5 {{ {'met': 'bg-emerald-100 text-emerald-800', 'unclear': 'bg-slate-100 text-slate-700', 'failed': 'bg-red-100 text-red-800'}[d.status] }}">{{ d.status }}</span><span>{{ d.requirement }}{% if d.note %} <span class="text-slate-500">· {{ d.note }}</span>{% endif %}</span></li>
-      {% endfor %}
-    </ul>
-    {% else %}<p class="mt-2 text-sm text-slate-600">No hard requirements found.</p>{% endif %}
-  </div>
+  <section aria-labelledby="dealH" class="card flex-[1_1_320px] min-w-0 p-5 sm:p-7 box-border flex flex-col gap-3.5">
+    <h2 id="dealH" class="m-0 font-display text-xl font-semibold">Dealbreaker check</h2>
+    {% for key, label in [('experience', 'Experience'), ('seniority', 'Seniority')] %}{% set r = analysis[key] %}
+    {% if r.score >= 100 %}
+    <div class="flex gap-2.5 items-start text-sm">{{ check_icon() }}<span><strong>{{ label }}:</strong> {{ r.label }}. {{ r.note }}</span></div>
+    {% else %}
+    <div class="flex gap-2.5 items-start p-3 rounded-[10px] bg-amber-50 border border-amber-200 text-sm">{{ warn_icon() }}<span><strong>{{ label }}:</strong> {{ r.label }}. {{ r.note }}</span></div>
+    {% endif %}
+    {% endfor %}
+    {% for d in analysis.dealbreakers %}
+    {% if d.status == 'met' %}
+    <div class="flex gap-2.5 items-start text-sm">{{ check_icon() }}<span><strong>{{ d.requirement }}</strong>{% if d.note %} · {{ d.note }}{% endif %}</span></div>
+    {% elif d.status == 'unclear' %}
+    <div class="flex gap-2.5 items-start p-3 rounded-[10px] bg-amber-50 border border-amber-200 text-sm">{{ warn_icon() }}<span><strong>{{ d.requirement }}.</strong> {{ d.note or 'Not stated on your resume. Check before applying.' }}</span></div>
+    {% else %}
+    <div class="flex gap-2.5 items-start p-3 rounded-[10px] bg-rose-50 border border-rose-200 text-sm">{{ warn_icon('#BE123C') }}<span><strong>{{ d.requirement }}.</strong> {{ d.note }}</span></div>
+    {% endif %}
+    {% else %}
+    <p class="m-0 text-sm text-slate-600">No hard requirements such as work authorization or a required degree were found.</p>
+    {% endfor %}
+  </section>
 </div>
 
-<section class="mt-8">
-  <h2 class="text-lg font-semibold">Skills</h2>
-  <p class="text-sm text-slate-600">For each weak or missing skill, <strong>Claim</strong> it if you can prove it, or <strong>Learn</strong> it to add it to your roadmap. Only claimed skills can go on your resume.</p>
-  {% for cat in ['must', 'nice', 'domain'] %}{% set items = matches|selectattr('category', 'equalto', cat)|list %}
-  {% if items %}
-  <h3 class="mt-5 text-sm font-semibold uppercase tracking-wide text-slate-500">{{ cat_names[cat] }}</h3>
-  <ul class="mt-2 space-y-2">
-    {% for m in items %}{% set d = decisions.get(m.skill|lower) %}
-    <li class="skill bg-white rounded-lg border border-slate-200 p-4" data-skill="{{ m.skill }}">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="font-medium">{{ m.skill }}</span>
-        <span class="rounded-full px-2 text-xs leading-5 {{ badge[m.status] }}">{{ m.status }}</span>
-        {% if d and d.choice == 'claim' %}<span class="decision-tag rounded-full px-2 text-xs leading-5 bg-indigo-100 text-indigo-800">claimed</span>
-        {% elif d and d.choice == 'learn' %}<span class="decision-tag rounded-full px-2 text-xs leading-5 bg-sky-100 text-sky-800">learning</span>{% endif %}
+<section aria-labelledby="reqH" class="card p-5 sm:p-7 flex flex-col gap-5">
+  <div class="flex flex-wrap justify-between items-center gap-3">
+    <h2 id="reqH" class="m-0 font-display text-xl font-semibold">Requirements</h2>
+    <div class="flex flex-wrap gap-4 text-[13px] text-slate-700">
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>Matched</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>Weak / implied</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>Missing</span>
+    </div>
+  </div>
+  <div class="flex flex-wrap gap-6">
+    {% for cat, title, basis in [('must', 'Must-have', '460px'), ('nice', 'Nice-to-have', '340px'), ('domain', 'Domain keywords', '340px')] %}
+    {% set items = matches|selectattr('category', 'equalto', cat)|list %}
+    {% if items %}
+    <div class="min-w-0" style="flex: 1 1 {{ basis }}">
+      <h3 class="m-0 mb-3 text-[13px] font-semibold tracking-[0.05em] uppercase text-slate-500">{{ title }}</h3>
+      <div class="flex flex-wrap gap-2">
+        {% for m in items %}<span class="chip chip-{{ m.status }}" {% if m.evidence %}title="“{{ m.evidence }}”"{% endif %}>{{ icon[m.status] }} {{ m.skill }}</span>{% endfor %}
       </div>
-      {% if m.evidence %}<p class="mt-1 text-sm text-slate-600 break-words">“{{ m.evidence }}”</p>{% endif %}
-      {% if m.note %}<p class="mt-1 text-xs text-slate-500">{{ m.note }}</p>{% endif %}
-      {% if m.status != 'matched' %}
-      <div class="mt-3 flex flex-wrap gap-2">
-        <button type="button" class="btn-claim rounded-md border border-indigo-300 px-3 py-1 text-sm text-indigo-700 hover:bg-indigo-50">Claim</button>
-        <button type="button" class="btn-learn rounded-md border border-sky-300 px-3 py-1 text-sm text-sky-700 hover:bg-sky-50">Learn</button>
-        <button type="button" class="btn-clear rounded-md px-3 py-1 text-sm text-slate-500 hover:text-slate-800">Clear</button>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  <details class="group">
+    <summary class="cursor-pointer text-sm font-semibold text-teal-700 select-none">See the evidence from your resume</summary>
+    <ul class="mt-3 mb-0 list-none p-0 flex flex-col gap-2.5 text-sm">
+      {% for m in matches if m.status != 'missing' %}
+      <li class="flex flex-wrap gap-x-2 gap-y-1"><span class="font-semibold">{{ m.skill }}</span>
+        <span class="text-slate-600 break-words min-w-0">{% if m.evidence %}“{{ m.evidence }}”{% else %}No quote{% endif %}{% if m.note %} <span class="text-slate-500">· {{ m.note }}</span>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+  </details>
+</section>
+
+<section aria-labelledby="claimH" class="card p-5 sm:p-7 flex flex-col gap-4">
+  <div>
+    <h2 id="claimH" class="m-0 mb-1 font-display text-xl font-semibold">Claim or learn</h2>
+    <p class="m-0 text-sm text-slate-600">For each gap, tell us if you really have it. Only claimed skills with proof go on your resume. The rest go to your learning roadmap.</p>
+  </div>
+  {% for g in gaps %}{% set d = decisions.get(g.skill|lower) %}{% set choice = d.choice if d else '' %}
+  <div class="gap-card border border-gray-200 rounded-xl px-4 sm:px-[18px] py-4 flex flex-col gap-3" data-skill="{{ g.skill }}" data-choice="{{ choice }}">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span class="text-[15px] font-semibold">{{ g.skill }}</span>
+        <span class="px-2 py-0.5 rounded-full text-xs font-semibold {{ 'bg-amber-50 text-amber-700' if g.status == 'weak' else 'bg-rose-50 text-rose-700' }}">{{ 'Weak' if g.status == 'weak' else 'Missing' }}</span>
+        <span class="text-xs text-slate-500">{{ cat_names[g.category] }}</span>
       </div>
-      <div class="claim-form mt-3 space-y-2" {% if not (d and d.choice == 'claim') %}hidden{% endif %}>
-        <label class="block text-sm">How did you use {{ m.skill }}? Be specific: what you built and what it did.
-          <textarea class="proof mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" rows="2" maxlength="1000">{{ d.proof if d else '' }}</textarea></label>
-        <label class="block text-sm">Where did you use this?
-          <select class="used-at mt-1 w-full sm:w-auto rounded-md border border-slate-300 px-3 py-2 text-sm">
+      <div role="radiogroup" aria-label="Decision for {{ g.skill }}" class="seg">
+        <button type="button" role="radio" data-pick="claim" aria-checked="{{ 'true' if choice == 'claim' else 'false' }}" class="{{ 'claim-on' if choice == 'claim' }}">I have this</button>
+        <button type="button" role="radio" data-pick="learn" aria-checked="{{ 'true' if choice == 'learn' else 'false' }}">Not yet — learn it</button>
+      </div>
+    </div>
+    {% if g.status == 'weak' and g.evidence %}<p class="m-0 text-[13px] text-slate-500 break-words">Found only here: “{{ g.evidence }}”</p>{% endif %}
+    <div class="claim-panel flex flex-col gap-3" {% if choice != 'claim' %}hidden{% endif %}>
+      <div class="flex flex-wrap gap-3">
+        <label class="flex-[1_1_200px] flex flex-col gap-1.5 text-[13px] font-semibold text-slate-700">Where did you use this?
+          <select class="used-at field font-normal">
             <option value="">Choose a job or project</option>
             {% for pid, label in places %}<option value="{{ pid }}" {% if d and d.used_at == pid %}selected{% endif %}>{{ label }}</option>{% endfor %}
-          </select></label>
-        <button type="button" class="btn-save-claim rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white">Save claim</button>
-        <p class="msg text-sm text-red-700" aria-live="polite"></p>
+          </select>
+        </label>
+        <label class="flex-[3_1_360px] flex flex-col gap-1.5 text-[13px] font-semibold text-slate-700">Proof (1–2 lines)
+          <input type="text" class="proof field font-normal" maxlength="1000" value="{{ d.proof if d else '' }}" placeholder="What you built with {{ g.skill }} and what it did">
+        </label>
       </div>
-      {% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  {% endif %}
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" class="save-claim btn btn-primary">Save claim</button>
+        <span class="claim-saved text-[13px] text-emerald-700" {% if choice != 'claim' %}hidden{% endif %}>Saved · counts as matched</span>
+        <span class="msg text-[13px] text-rose-700" aria-live="polite"></span>
+      </div>
+    </div>
+    <p class="learn-note m-0 text-[13px] text-slate-600" {% if choice != 'learn' %}hidden{% endif %}>Kept off your resume. Added to your learning roadmap.</p>
+  </div>
+  {% else %}
+  <p class="m-0 text-sm text-slate-600">No gaps: every skill the job lists is matched in your resume.</p>
   {% endfor %}
 </section>
 
 {% if questions %}
-<section class="mt-8">
-  <h2 class="text-lg font-semibold">Impact Coach</h2>
-  <p class="text-sm text-slate-600">Numbers make bullets stronger, but only real ones. Answer what you can; leave the rest blank. Only your answers can add numbers to your resume.</p>
-  <ul class="mt-3 space-y-3">
+<section aria-labelledby="coachH" class="card p-5 sm:p-7 flex flex-col gap-4">
+  <div>
+    <h2 id="coachH" class="m-0 mb-1 font-display text-xl font-semibold">Impact coach</h2>
+    <p class="m-0 text-sm text-slate-600">These bullets have no numbers. Add real ones if you have them and skip any you don't. Only your answers can add numbers to your resume.</p>
+  </div>
+  <div class="grid gap-4" style="grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr))">
     {% for q in questions %}{% set a = answers.get(q.bullet_id) %}
-    <li class="bg-white rounded-lg border border-slate-200 p-4">
-      <p class="text-sm text-slate-500 break-words">{{ q.bullet }}</p>
-      <label class="block mt-2 text-sm font-medium">{{ q.question }}
-        <input class="metric mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-normal" data-bullet="{{ q.bullet_id }}" maxlength="300" value="{{ a.answer if a else '' }}" placeholder="e.g. cut report time from 2 hours to 10 minutes"></label>
-      <p class="saved text-xs text-emerald-700 mt-1" aria-live="polite"></p>
-    </li>
+    <div class="border border-gray-200 rounded-xl p-4 flex flex-col gap-2.5">
+      <p class="m-0 text-sm text-slate-600 italic break-words">“{{ q.bullet }}”</p>
+      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-slate-700">{{ q.question }}
+        <input type="text" class="metric field font-normal" data-bullet="{{ q.bullet_id }}" maxlength="300" value="{{ a.answer if a else '' }}" placeholder="e.g. cut report time from 2 hours to 10 minutes">
+      </label>
+      <span class="saved text-xs text-emerald-700 min-h-[1rem]" aria-live="polite"></span>
+    </div>
     {% endfor %}
-  </ul>
+  </div>
 </section>
 {% endif %}
 
-<form action="/analyze/{{ app.id }}/generate" method="post" class="mt-8 sticky bottom-0 bg-slate-50/95 backdrop-blur py-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-  <p class="text-sm text-slate-600">Next: we'll suggest edits using only matched and claimed skills. You review every one.</p>
-  <button class="w-full sm:w-auto rounded-md bg-indigo-600 px-5 py-2.5 text-white font-medium hover:bg-indigo-700">Build tailored resume</button>
+<form action="/analyze/{{ app.id }}/generate" method="post" class="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-4 px-6 py-5 bg-slate-900 rounded-2xl text-white shadow-lg">
+  <p class="m-0 text-[15px]" id="summary" aria-live="polite"></p>
+  <button class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 min-h-[48px] rounded-[10px] bg-teal-500 hover:bg-teal-400 text-teal-950 text-base font-bold border-0 cursor-pointer">Build tailored resume {{ arrow() }}</button>
 </form>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
   const base = '/analyze/{{ app.id }}';
-  function setTag(li, text, cls) {
-    li.querySelector('.decision-tag')?.remove();
-    if (!text) return;
-    const s = document.createElement('span');
-    s.className = 'decision-tag rounded-full px-2 text-xs leading-5 ' + cls;
-    s.textContent = text;
-    li.querySelector('.flex').appendChild(s);
+  const RING = {{ ring }};
+  function updateSummary() {
+    const cards = [...document.querySelectorAll('.gap-card')];
+    const c = cards.filter(x => x.dataset.choice === 'claim').length;
+    const l = cards.filter(x => x.dataset.choice === 'learn').length;
+    const open = cards.length - c - l;
+    document.getElementById('summary').textContent = cards.length
+      ? c + ' claimed · ' + l + ' to learn' + (open ? ' · ' + open + ' still to decide' : ' · all decided')
+      : 'Ready to tailor your resume.';
   }
-  async function decide(li, body) {
-    const res = await postJSON(base + '/decision', {skill: li.dataset.skill, ...body});
-    if (res.error) { li.querySelector('.msg').textContent = res.error; return false; }
-    document.getElementById('score').textContent = Math.round(res.score);
-    document.getElementById('projected').textContent = Math.round(res.projected);
-    document.getElementById('projected-line').hidden = Math.round(res.projected) <= Math.round(res.score);
-    li.querySelector('.msg').textContent = '';
+  function updateScore(res) {
+    const s = Math.round(res.score), p = Math.round(res.projected);
+    document.getElementById('score').textContent = s;
+    document.getElementById('ring').setAttribute('aria-label', 'Fit score ' + s + ' out of 100');
+    document.getElementById('ring-arc').setAttribute('stroke-dasharray', (res.score / 100 * RING).toFixed(1) + ' ' + RING);
+    document.getElementById('projected').textContent = p;
+    document.getElementById('projected-line').hidden = p <= s;
+  }
+  function setPick(card, pick) {
+    card.querySelectorAll('[data-pick]').forEach(b => {
+      const on = b.dataset.pick === pick;
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.classList.toggle('claim-on', on && pick === 'claim');
+    });
+  }
+  async function decide(card, body) {
+    const res = await postJSON(base + '/decision', {skill: card.dataset.skill, ...body});
+    if (res.error) { card.querySelector('.msg').textContent = res.error; return false; }
+    card.querySelector('.msg').textContent = '';
+    updateScore(res);
     return true;
   }
-  document.querySelectorAll('.skill').forEach(li => {
-    li.querySelector('.btn-claim')?.addEventListener('click', () => { li.querySelector('.claim-form').hidden = false; li.querySelector('.proof').focus(); });
-    li.querySelector('.btn-learn')?.addEventListener('click', async () => {
-      if (await decide(li, {choice: 'learn'})) { li.querySelector('.claim-form').hidden = true; setTag(li, 'learning', 'bg-sky-100 text-sky-800'); }
+  document.querySelectorAll('.gap-card').forEach(card => {
+    const panel = card.querySelector('.claim-panel');
+    card.querySelector('[data-pick=claim]').addEventListener('click', () => {
+      setPick(card, 'claim');
+      panel.hidden = false;
+      card.querySelector('.learn-note').hidden = true;
+      card.querySelector('.used-at').focus();
     });
-    li.querySelector('.btn-clear')?.addEventListener('click', async () => {
-      if (await decide(li, {choice: 'clear'})) { li.querySelector('.claim-form').hidden = true; setTag(li, null); }
+    card.querySelector('[data-pick=learn]').addEventListener('click', async () => {
+      if (!await decide(card, {choice: 'learn'})) return;
+      setPick(card, 'learn');
+      card.dataset.choice = 'learn';
+      panel.hidden = true;
+      card.querySelector('.claim-saved').hidden = true;
+      card.querySelector('.learn-note').hidden = false;
+      updateSummary();
     });
-    li.querySelector('.btn-save-claim')?.addEventListener('click', async () => {
-      const ok = await decide(li, {choice: 'claim', proof: li.querySelector('.proof').value, used_at: li.querySelector('.used-at').value});
-      if (ok) setTag(li, 'claimed', 'bg-indigo-100 text-indigo-800');
+    card.querySelector('.save-claim').addEventListener('click', async () => {
+      const ok = await decide(card, {choice: 'claim', proof: card.querySelector('.proof').value, used_at: card.querySelector('.used-at').value});
+      if (!ok) return;
+      card.dataset.choice = 'claim';
+      card.querySelector('.claim-saved').hidden = false;
+      updateSummary();
     });
   });
   document.querySelectorAll('.metric').forEach(input => {
     input.addEventListener('change', async () => {
       const res = await postJSON(base + '/metric', {bullet_id: input.dataset.bullet, answer: input.value});
-      input.closest('li').querySelector('.saved').textContent = res.error || 'Saved';
+      input.closest('div').querySelector('.saved').textContent = res.error || 'Saved';
     });
   });
+  updateSummary();
 </script>
 {% endblock %}

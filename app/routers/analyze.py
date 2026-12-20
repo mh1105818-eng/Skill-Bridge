@@ -3,11 +3,12 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlmodel import Session, select
 
+from app.config import get_settings
 from app.database import get_session
 from app.models import STEPS, Application, MasterResume, MetricAnswer, SkillDecision, utcnow
 from app.schemas import ParsedResume
 from app.services import jobs, pipeline, redaction, scoring
-from app.services.parsers import UploadError, extract_text
+from app.services.parsers import UploadError, clean_text, extract_text
 from app.web import get_app_or_404, templates
 
 router = APIRouter()
@@ -35,32 +36,46 @@ async def analyze(
     job_text: str = Form(""),
     job_title: str = Form(""),
     company: str = Form(""),
+    job_url: str = Form(""),
+    resume_mode: str = Form("upload"),
+    resume_paste: str = Form(""),
     use_master: bool = Form(False),
     resume: UploadFile | None = File(None),
     session: Session = Depends(get_session),
 ):
-    form = {"job_text": job_text, "job_title": job_title, "company": company}
+    form = {"job_text": job_text, "job_title": job_title, "company": company, "job_url": job_url,
+            "resume_mode": resume_mode, "resume_paste": resume_paste}
     job_text = job_text.strip()
+    job_url = job_url.strip()
     if len(job_text) < 100:
         return _home(request, session, "Please paste the full job description (at least 100 characters).", form, 422)
     if len(job_text) > MAX_JOB_CHARS:
         return _home(request, session, f"The job description is too long (over {MAX_JOB_CHARS:,} characters).", form, 422)
+    if job_url and not job_url.lower().startswith(("http://", "https://")):
+        return _home(request, session, "The job posting link should start with http:// or https://.", form, 422)
 
-    if resume is not None and resume.filename:
+    if resume_mode == "paste":
+        text = clean_text(resume_paste)
+        if len(text) < get_settings().min_text_chars:
+            return _home(request, session, "Please paste your whole resume (it looks too short).", form, 422)
+        if len(text) > MAX_JOB_CHARS:
+            return _home(request, session, "The pasted resume is too long.", form, 422)
+        filename = "Pasted resume"
+    elif resume_mode == "master" or (use_master and not (resume and resume.filename)):
+        master = session.exec(select(MasterResume)).first()
+        if not master:
+            return _home(request, session, "No master resume is saved yet. Upload a resume instead.", form, 422)
+        text, filename = master.raw_text, master.filename
+    elif resume is not None and resume.filename:
         try:
             text = extract_text(resume.filename, await resume.read())
         except UploadError as exc:
             return _home(request, session, str(exc), form, 422)
         filename = resume.filename
-    elif use_master:
-        master = session.exec(select(MasterResume)).first()
-        if not master:
-            return _home(request, session, "No master resume is saved yet. Upload a resume instead.", form, 422)
-        text, filename = master.raw_text, master.filename
     else:
         return _home(request, session, "Please upload a resume (PDF or DOCX) or use your master resume.", form, 422)
 
-    app = Application(job_text=job_text, job_title=job_title.strip(), company=company.strip(),
+    app = Application(job_text=job_text, job_title=job_title.strip(), company=company.strip(), job_url=job_url,
                       resume_filename=filename, original_text=text, pii=redaction.detect(text), step="review")
     session.add(app)
     session.commit()
@@ -136,7 +151,13 @@ def _dashboard_context(session: Session, app: Application) -> dict:
     claimed = pipeline.claimed_skills(list(decisions.values()))
     breakdown = scoring.score(scoring.effective_statuses(matches, claimed))
     bullets = resume.all_bullets()
+    gaps = [m for m in matches if m["status"] != "matched"]
+    chosen = [decisions[g["skill"].lower()].choice for g in gaps if g["skill"].lower() in decisions]
     return {
+        "base_score": scoring.score(scoring.effective_statuses(matches, set())).total,
+        "gaps": gaps,
+        "counts": {"claim": chosen.count("claim"), "learn": chosen.count("learn"),
+                   "open": len(gaps) - len(chosen)},
         "app": app,
         "resume": resume,
         "matches": matches,

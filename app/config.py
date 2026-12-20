@@ -1,17 +1,21 @@
 """Application settings, read from environment variables or a .env file."""
+import os
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+# Vercel's filesystem is read-only except /tmp (which is per-instance and wiped on cold start).
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+_DEFAULT_DB = Path("/tmp/skillbridge.db") if ON_VERCEL else BASE_DIR / "skillbridge.db"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", extra="ignore")
 
     app_name: str = "SkillBridge Resume"
-    database_url: str = f"sqlite:///{(BASE_DIR / 'skillbridge.db').as_posix()}"
+    database_url: str = f"sqlite:///{_DEFAULT_DB.as_posix()}"
 
     # AI provider: mock | gemini | anthropic | openai
     ai_provider: str = "mock"

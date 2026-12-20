@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from app.schemas import (
     Analysis, ApplicationKit, Bullet, BulletRewrite, Dealbreaker, Education, ImpactQuestion,
-    Job, ParsedJob, ParsedResume, Project, Rating, Roadmap, RoadmapItem, SkillMatch, TailorResult,
+    InterviewQuestion, Job, ParsedJob, ParsedResume, Project, Rating, Roadmap, RoadmapItem, SkillMatch, TailorResult,
 )
 from app.services.ai.base import AIProvider
 from app.services.text_utils import clean_skill, mentions, normalize, numbers_in
@@ -275,6 +275,7 @@ def roadmap(payload: dict) -> Roadmap:
             ],
             project_idea=f"Add {skill} to an existing project of yours and publish it on GitHub.",
             est_weeks=3,
+            interview_tip=f"“I haven't used {skill} at work yet. I'm learning it now, and here's the project I built with it.”",
         ))
     return Roadmap(items=items)
 
@@ -296,9 +297,11 @@ def kit(payload: dict) -> ApplicationKit:
     message = f"Hi, I just applied for the {role} role at {company}. " + (
         f"I {highlights[0][0].lower()}{highlights[0][1:].rstrip('.')}. " if highlights else ""
     ) + "Happy to share more if helpful."
-    points = [f"Walk through: {h}" for h in highlights]
-    points += [f"Why {company}, and why now.", "A challenge you solved and what you'd do differently."]
-    return ApplicationKit(cover_letter=cover, recruiter_message=message[:600], interview_points=points[:5])
+    questions = [InterviewQuestion(question=f"Tell us more about this: {h.rstrip('.')}.", kind="strength")
+                 for h in highlights[:3]]
+    questions += [InterviewQuestion(question=f"What's your experience with {s}?", kind="gap")
+                  for s in payload.get("learn_skills", [])[:3]]
+    return ApplicationKit(cover_letter=cover, recruiter_message=message[:600], interview_questions=questions)
 
 
 class MockProvider(AIProvider):

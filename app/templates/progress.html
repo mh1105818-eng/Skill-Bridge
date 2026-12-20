@@ -1,28 +1,53 @@
 {% extends "base.html" %}
+{% from "_ui.html" import steps %}
+{% set nav = 'new' %}
+{% set generating = app.step == 'generating' or (app.step == 'error' and app.analysis is not none) %}
+{% set plan = ['parsing_resume', 'parsing_job', 'matching', 'scoring'] %}
 {% block title %}Working… · {{ app_name }}{% endblock %}
 {% block content %}
-<div class="max-w-lg mx-auto bg-white rounded-xl border border-slate-200 p-6 mt-6 text-center">
+<div class="flex justify-center mb-8">{{ steps(4 if generating else 2) }}</div>
+<div class="card max-w-[560px] mx-auto p-7 sm:p-9">
   <div id="working" {% if app.step == 'error' %}hidden{% endif %}>
-    <div class="mx-auto h-10 w-10 rounded-full border-4 border-indigo-100 border-t-indigo-600 animate-spin"></div>
-    <h1 class="mt-4 text-lg font-semibold" id="step-label" aria-live="polite">{{ STEPS.get(app.step, app.step) }}…</h1>
-    <div class="mt-4 h-2 bg-slate-100 rounded-full overflow-hidden"><div id="bar" class="h-full bg-indigo-600 transition-all duration-500" style="width:5%"></div></div>
-    <p class="mt-3 text-sm text-slate-500">This usually takes under a minute.</p>
+    <div class="flex items-center gap-4">
+      <div class="h-11 w-11 flex-none rounded-full border-4 border-teal-100 border-t-teal-700 animate-spin" aria-hidden="true"></div>
+      <div>
+        <h1 class="m-0 font-display text-2xl font-bold" id="step-label" aria-live="polite">{{ STEPS.get(app.step, app.step) }}…</h1>
+        <p class="m-0 mt-1 text-sm text-slate-500">{{ 'Writing suggested changes from your verified skills.' if generating else 'This usually takes under a minute.' }}</p>
+      </div>
+    </div>
+    <div class="mt-6 h-2 rounded-full bg-slate-200 overflow-hidden"><div id="bar" class="h-full rounded-full bg-teal-700 transition-all duration-500" style="width:5%"></div></div>
+    {% if not generating %}
+    <ol class="mt-6 list-none p-0 m-0 flex flex-col gap-2.5 text-sm" id="checklist">
+      {% for key in plan %}
+      <li data-step="{{ key }}" class="flex items-center gap-2.5 text-slate-400"><span class="dot w-5 h-5 rounded-full border-2 border-slate-300 flex-none"></span>{{ STEPS[key] }}</li>
+      {% endfor %}
+    </ol>
+    {% endif %}
   </div>
   <div id="failed" {% if app.step != 'error' %}hidden{% endif %}>
-    <h1 class="text-lg font-semibold text-red-700">Something went wrong</h1>
-    <p class="mt-2 text-sm text-slate-600" id="error-text">{{ app.error }}</p>
-    <form action="/analyze/{{ app.id }}/retry" method="post" class="mt-4"><button class="rounded-md bg-indigo-600 px-4 py-2 text-white text-sm">Try again</button></form>
+    <h1 class="m-0 font-display text-2xl font-bold text-rose-700">Something went wrong</h1>
+    <p class="mt-2 mb-0 text-sm text-slate-600" id="error-text">{{ app.error }}</p>
+    <form action="/analyze/{{ app.id }}/retry" method="post" class="mt-5"><button class="btn btn-primary">Try again</button></form>
   </div>
 </div>
 {% endblock %}
 {% block scripts %}
 <script>
+  const plan = {{ plan|tojson }};
+  function mark(step) {
+    const at = plan.indexOf(step);
+    document.querySelectorAll('#checklist li').forEach((li, i) => {
+      const done = at === -1 ? step === 'ready' : i < at, now = i === at;
+      li.className = 'flex items-center gap-2.5 ' + (done ? 'text-slate-900' : now ? 'text-teal-700 font-semibold' : 'text-slate-400');
+      li.querySelector('.dot').className = 'dot w-5 h-5 rounded-full flex-none ' + (done ? 'bg-teal-700' : now ? 'border-2 border-teal-700' : 'border-2 border-slate-300');
+    });
+  }
   (async function poll() {
     try {
-      const r = await fetch('/analyze/{{ app.id }}/status');
-      const s = await r.json();
+      const s = await (await fetch('/analyze/{{ app.id }}/status')).json();
       document.getElementById('step-label').textContent = s.label + '…';
       document.getElementById('bar').style.width = Math.max(5, s.progress * 100) + '%';
+      mark(s.step);
       if (s.step === 'error') {
         document.getElementById('working').hidden = true;
         document.getElementById('failed').hidden = false;

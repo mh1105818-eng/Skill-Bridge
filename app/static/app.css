@@ -1,9 +1,29 @@
 /* A few styles Tailwind's CDN build doesn't cover. */
 [hidden] { display: none !important; }
-del.diff { background: #ffe4e6; color: #9f1239; text-decoration: line-through; }
-ins.diff { background: #d1fae5; color: #065f46; text-decoration: none; }
-.resume-page { font-family: Helvetica, Arial, sans-serif; }
-.resume-page.compact { font-size: 0.9em; line-height: 1.3; }
+input, textarea, button, select { font: inherit; }
+input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid #0F766E; outline-offset: 1px;
+}
+.card { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 16px; }
+.field { height: 44px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; color: #0F172A; box-sizing: border-box; background: #FFFFFF; width: 100%; }
+textarea.field { height: auto; padding: 12px; line-height: 1.6; resize: vertical; }
+.seg { display: flex; padding: 4px; background: #F1F5F9; border-radius: 10px; gap: 4px; }
+.seg > * { border: 0; min-height: 36px; padding: 0 14px; border-radius: 7px; font-size: 13px; font-weight: 500; color: #475569; background: transparent; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+.seg > [aria-selected="true"], .seg > [aria-checked="true"], .seg > .on { background: #FFFFFF; color: #0F172A; font-weight: 600; box-shadow: 0 1px 2px rgba(15,23,42,0.08); }
+.seg > .claim-on { background: #0F766E; color: #FFFFFF; font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1px solid; }
+.chip-matched { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
+.chip-weak { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
+.chip-missing { background: #FFF1F2; color: #BE123C; border-color: #FECDD3; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; border: 1px solid #CBD5E1; background: #FFFFFF; color: #334155; }
+.btn:hover { background: #F8FAFC; }
+.btn-primary { border: 0; background: #0F766E; color: #FFFFFF; }
+.btn-primary:hover { background: #115E59; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+del.diff { background: #FFE4E6; color: #9F1239; text-decoration: line-through; }
+ins.diff { background: #CCFBF1; color: #115E59; text-decoration: none; }
+.dropzone.drag { border-color: #0F766E; background: #F0FDFA; }
+.resume-page { font-family: Georgia, 'Times New Roman', serif; color: #111827; }
 @media print {
   header, footer, nav, .no-print { display: none !important; }
   main { padding: 0 !important; max-width: none !important; }

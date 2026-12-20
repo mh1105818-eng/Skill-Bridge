@@ -4,23 +4,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['"Space Grotesk"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: { canvas: '#F6F7F9' },
+        },
+      },
+    };
+  </script>
   <link rel="stylesheet" href="/static/app.css">
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
-  <header class="bg-white border-b border-slate-200">
-    <nav class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
-      <a href="/" class="font-semibold text-indigo-700 tracking-tight">{{ app_name }}</a>
-      <div class="flex items-center gap-4 text-sm">
-        <a href="/" class="hover:text-indigo-700">New analysis</a>
-        <a href="/applications" class="hover:text-indigo-700">Applications</a>
-      </div>
-    </nav>
+<body class="bg-canvas text-slate-900 font-sans min-h-screen flex flex-col">
+  {% set nav = nav|default('new') %}
+  <header class="bg-white border-b border-gray-200">
+    <div class="max-w-[1240px] mx-auto px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-2.5 no-underline text-slate-900">
+        <span class="w-[34px] h-[34px] rounded-[9px] bg-teal-700 flex items-center justify-center">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3-6 6-9 9-9s6 3 9 9"/><path d="M7 17v-4"/><path d="M17 17v-4"/></svg>
+        </span>
+        <span class="font-display font-bold text-[19px]">SkillBridge</span>
+      </a>
+      <nav aria-label="Main" class="flex flex-wrap gap-1 text-sm">
+        {% for key, href, label in [('new', '/', 'New analysis'), ('apps', '/applications', 'Saved applications'), ('master', '/applications#master', 'Master resume')] %}
+        <a href="{{ href }}" {% if nav == key %}aria-current="page"{% endif %}
+           class="px-3.5 py-2.5 rounded-lg no-underline {{ 'bg-teal-50 text-teal-700 font-semibold' if nav == key else 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}">{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
   </header>
-  <main class="flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-8">
+  <main class="flex-1 w-full max-w-[1240px] mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-14 box-border">
     {% block content %}{% endblock %}
   </main>
-  <footer class="text-center text-xs text-slate-400 py-6">Your resume stays on this computer. Personal details are removed before anything goes to the AI.</footer>
+  <footer class="text-center text-xs text-slate-500 pb-8 px-4">Your resume stays on this computer. Personal details are removed before anything goes to the AI.</footer>
   <script src="/static/app.js"></script>
   {% block scripts %}{% endblock %}
 </body>

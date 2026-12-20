@@ -1,29 +1,34 @@
-<div class="grid gap-4 lg:grid-cols-5">
-  <article class="resume-page {{ 'compact' if app.compact }} lg:col-span-3 bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm min-w-0 break-words">
-    <h2 class="text-2xl font-bold text-center">{{ sections.name }}</h2>
-    {% if sections.contact %}<p class="text-center text-sm text-slate-600 mt-1">{{ sections.contact }}</p>{% endif %}
+<div data-pane="resume" {% if view != 'resume' %}hidden{% endif %}>
+  <article class="resume-page border border-slate-200 rounded-lg px-6 py-[26px] shadow-[0_4px_16px_rgba(15,23,42,0.06)] break-words {{ 'text-[95%]' if app.compact }}">
+    <p class="m-0 text-xl font-bold">{{ sections.name }}</p>
+    {% if sections.contact %}<p class="mt-0.5 mb-3.5 text-[11px] text-gray-600">{{ sections.contact|replace(' | ', ' · ') }}</p>{% endif %}
     {% if sections.summary %}
-    <h3 class="mt-5 text-sm font-bold uppercase border-b border-slate-400 pb-0.5">Summary</h3>
-    <p class="mt-2 text-sm">{{ sections.summary }}</p>
+    <p class="m-0 mb-1.5 text-[11px] font-bold tracking-[0.08em] border-b border-gray-300 pb-[3px]">SUMMARY</p>
+    <p class="m-0 mb-3 text-[11.5px] leading-[1.55]">{{ sections.summary }}</p>
     {% endif %}
-    {% for title, key in [('Experience', 'experience'), ('Projects', 'projects')] %}{% if sections[key] %}
-    <h3 class="mt-5 text-sm font-bold uppercase border-b border-slate-400 pb-0.5">{{ title }}</h3>
+    {% for title, key in [('EXPERIENCE', 'experience'), ('PROJECTS', 'projects')] %}{% if sections[key] %}
+    <p class="m-0 mb-1.5 text-[11px] font-bold tracking-[0.08em] border-b border-gray-300 pb-[3px]">{{ title }}</p>
     {% for item in sections[key] %}
-    <p class="mt-3 text-sm font-semibold">{{ item.heading }}</p>
-    <ul class="mt-1 list-disc pl-5 text-sm space-y-0.5">{% for b in item.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+    <p class="m-0 text-xs font-bold">{{ item.heading }}</p>
+    <ul class="mt-1.5 mb-3 pl-4 text-[11.5px] leading-[1.55]">{% for b in item.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
     {% endfor %}
     {% endif %}{% endfor %}
-    {% for title, key in [('Education', 'education'), ('Certifications', 'certifications')] %}{% if sections[key] %}
-    <h3 class="mt-5 text-sm font-bold uppercase border-b border-slate-400 pb-0.5">{{ title }}</h3>
-    {% for line in sections[key] %}<p class="mt-1 text-sm">{{ line }}</p>{% endfor %}
+    {% for title, key in [('EDUCATION', 'education'), ('CERTIFICATIONS', 'certifications')] %}{% if sections[key] %}
+    <p class="m-0 mb-1.5 text-[11px] font-bold tracking-[0.08em] border-b border-gray-300 pb-[3px]">{{ title }}</p>
+    {% for line in sections[key] %}<p class="m-0 mb-1 text-xs">{{ line }}</p>{% endfor %}
+    <div class="h-2"></div>
     {% endif %}{% endfor %}
     {% if sections.skills %}
-    <h3 class="mt-5 text-sm font-bold uppercase border-b border-slate-400 pb-0.5">Skills</h3>
-    <p class="mt-2 text-sm">{{ sections.skills }}</p>
+    <p class="m-0 mb-1.5 text-[11px] font-bold tracking-[0.08em] border-b border-gray-300 pb-[3px]">SKILLS</p>
+    <p class="m-0 text-[11.5px] leading-[1.55]">{{ sections.skills }}</p>
     {% endif %}
   </article>
-  <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 min-w-0">
-    <h3 class="font-semibold text-sm">Raw ATS text</h3>
-    <pre class="mt-3 text-xs whitespace-pre-wrap break-words max-h-[40rem] overflow-y-auto bg-slate-50 rounded-md p-3">{{ ats_text }}</pre>
-  </div>
 </div>
+<div data-pane="ats" class="flex flex-col gap-2" {% if view != 'ats' %}hidden{% endif %}>
+  <pre class="m-0 p-4 rounded-lg bg-slate-900 text-slate-200 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words max-h-[36rem] overflow-y-auto">{{ ats_text }}</pre>
+</div>
+{% if export_missing %}
+<p class="m-0 mt-2 text-xs text-amber-700">Checked against the exported PDF: couldn't find {{ export_missing|join(', ') }}.</p>
+{% else %}
+<p class="m-0 mt-2 text-xs text-emerald-700">Checked against the exported PDF · every employer, title, date and degree found</p>
+{% endif %}

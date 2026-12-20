@@ -38,6 +38,7 @@ class Application(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     job_title: str = ""
     company: str = ""
+    job_url: str = ""
     job_text: str
     resume_filename: str = ""
     resume_text: str = ""  # redacted: the only version the AI ever sees

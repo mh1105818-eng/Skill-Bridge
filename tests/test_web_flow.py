@@ -46,8 +46,10 @@ def test_full_journey(client, resume_docx):
     assert status["step"] == "ready" and status["finished"]
 
     dash = client.get(f"/analyze/{app_id}")
-    assert "Fit score" in dash.text and "Claim" in dash.text and "Impact Coach" in dash.text
-    assert "Where did you use this?" in dash.text
+    for text in ("Overall fit score", "Dealbreaker check", "Requirements", "Claim or learn", "I have this",
+                 "Not yet — learn it", "Impact coach", "Where did you use this?", "Build tailored resume",
+                 "Must be authorized to work in the US"):
+        assert text in dash.text, text
 
     # Claim needs real proof and a place
     bad = client.post(f"/analyze/{app_id}/decision", json={"skill": "Docker", "choice": "claim", "proof": "yes"})
@@ -70,7 +72,9 @@ def test_full_journey(client, resume_docx):
 
     r = client.post(f"/analyze/{app_id}/generate")
     assert r.url.path == f"/results/{app_id}"
-    assert "Changes" in r.text and "50%" in r.text
+    assert "Suggested changes" in r.text and "50%" in r.text
+    assert "Checked against the exported PDF · every employer" in r.text  # locked facts survive export
+    assert "+ Docker" in r.text  # keyword chip for the claimed skill
 
     page = client.get(f"/results/{app_id}")
     import re
@@ -81,6 +85,7 @@ def test_full_journey(client, resume_docx):
     client.post(f"/results/{app_id}/edits/{edit_ids[0]}", json={"action": "accept"})
     r = client.post(f"/results/{app_id}/kit")
     assert "Cover letter" in r.text and "outdated" not in r.text.split("Cover letter")[0].split("role=\"tablist\"")[1]
+    assert "Likely interview questions" in r.text and "Kubernetes?" in r.text and ">Gap<" in r.text
     res = client.post(f"/results/{app_id}/edits/{edit_ids[1]}", json={"action": "accept"}).json()
     assert res["kit_state"] == "outdated"
     assert "Your accepted changes have changed" in client.get(f"/results/{app_id}?tab=kit").text
@@ -108,16 +113,34 @@ def test_full_journey(client, resume_docx):
 
     # Spacing toggle
     client.post(f"/results/{app_id}/spacing")
-    assert "Compact" in client.get(f"/results/{app_id}?tab=export").text
+    assert 'aria-selected="true">Compact' in client.get(f"/results/{app_id}?tab=studio").text
 
-    # Roadmap
-    assert "Kubernetes" in client.get(f"/results/{app_id}?tab=roadmap").text
+    # Roadmap: must-have learn skills come first, with an interview tip
+    roadmap = client.get(f"/results/{app_id}?tab=roadmap").text
+    assert "Kubernetes" in roadmap and "Learn first" in roadmap and "In the interview" in roadmap
 
     # Saved applications: status and delete
     client.post(f"/applications/{app_id}/status", data={"status": "applied"})
     assert "applied" in client.get("/applications?status=applied").text
     client.post(f"/applications/{app_id}/delete")
     assert client.get(f"/analyze/{app_id}").status_code == 404
+
+
+def test_pasted_resume_and_job_link(client):
+    from tests.conftest import SAMPLE_RESUME
+    r = client.post("/analyze", data={"job_text": SAMPLE_JOB, "resume_mode": "paste", "resume_paste": SAMPLE_RESUME,
+                                      "job_url": "https://jobs.example.com/123"}, follow_redirects=False)
+    assert r.status_code == 303
+    app_id = int(r.headers["location"].split("/")[2])
+    assert "Jordan Rivera" in client.get(f"/analyze/{app_id}/review").text
+    client.post(f"/analyze/{app_id}/start", data={"name": "Jordan Rivera", "links": ""})
+    assert "https://jobs.example.com/123" in client.get("/applications").text
+
+    r = client.post("/analyze", data={"job_text": SAMPLE_JOB, "resume_mode": "paste", "resume_paste": "too short"})
+    assert r.status_code == 422 and "too short" in r.text
+    r = client.post("/analyze", data={"job_text": SAMPLE_JOB, "resume_mode": "paste", "resume_paste": SAMPLE_RESUME,
+                                      "job_url": "javascript:alert(1)"})
+    assert r.status_code == 422 and "http" in r.text
 
 
 def test_master_resume(client, resume_pdf):

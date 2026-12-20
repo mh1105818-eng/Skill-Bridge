@@ -1,29 +1,46 @@
 {% extends "base.html" %}
+{% from "_ui.html" import steps, eyebrow, arrow, shield %}
+{% set nav = 'new' %}
 {% block title %}Check personal info · {{ app_name }}{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-semibold tracking-tight">Check your personal info</h1>
-<p class="text-slate-600 mt-1 max-w-2xl">These details are replaced with placeholders before anything goes to the AI, and put back only in your preview and exported files. Automatic detection isn't perfect, so please fix anything that's wrong or missing.</p>
-
-<div class="mt-6 grid gap-6 lg:grid-cols-2">
-  <form id="pii-form" action="/analyze/{{ app.id }}/start" method="post" class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
-    {% for key, label in [('name','Full name'),('email','Email'),('phone','Phone'),('address','Address or location')] %}
-    <div>
-      <label class="block text-sm font-medium" for="{{ key }}">{{ label }}</label>
-      <input id="{{ key }}" name="{{ key }}" value="{{ app.pii.get(key, '') }}" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" placeholder="Not found">
-    </div>
-    {% endfor %}
-    <div>
-      <label class="block text-sm font-medium" for="links">Profile links <span class="font-normal text-slate-400">(one per line)</span></label>
-      <textarea id="links" name="links" rows="3" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">{{ app.pii.get('links', [])|join('\n') }}</textarea>
-    </div>
-    <button class="w-full sm:w-auto rounded-md bg-indigo-600 px-5 py-2.5 text-white font-medium hover:bg-indigo-700">Looks right, analyze</button>
-  </form>
-
-  <div class="bg-white rounded-xl border border-slate-200 p-5 min-w-0">
-    <h2 class="font-semibold text-sm">What the AI will see</h2>
-    <pre id="pii-preview" class="mt-3 text-xs whitespace-pre-wrap break-words max-h-[28rem] overflow-y-auto bg-slate-50 rounded-md p-3">{{ preview }}</pre>
+<div class="flex flex-wrap items-end justify-between gap-6 mb-7">
+  <div class="flex-[1_1_520px]">
+    {{ eyebrow('Step 1 of 4 · Privacy check') }}
+    <h1 class="m-0 mb-2.5 font-display text-[30px] sm:text-[34px] leading-tight font-bold tracking-[-0.02em]">Check your personal info</h1>
+    <p class="m-0 text-base leading-relaxed text-slate-600 max-w-[680px]">These details are swapped for placeholders before anything goes to the AI, and put back only in your preview and exported files. Detection isn't perfect, so fix anything that's wrong or missing.</p>
   </div>
+  {{ steps(1) }}
 </div>
+
+<form id="pii-form" action="/analyze/{{ app.id }}/start" method="post">
+  <div class="flex flex-wrap gap-6 items-stretch">
+    <section aria-labelledby="foundH" class="card flex-[1_1_420px] min-w-0 p-5 sm:p-7 box-border flex flex-col gap-4">
+      <h2 id="foundH" class="m-0 font-display text-xl font-semibold">What we found</h2>
+      {% for key, label in [('name','Full name'),('email','Email'),('phone','Phone'),('address','Address or location')] %}
+      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-slate-700">{{ label }}
+        <input name="{{ key }}" value="{{ app.pii.get(key, '') }}" placeholder="Not found" class="field font-normal">
+      </label>
+      {% endfor %}
+      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-slate-700">
+        <span>Profile links <span class="font-normal text-slate-500">(one per line)</span></span>
+        <textarea name="links" rows="3" class="field font-normal">{{ app.pii.get('links', [])|join('\n') }}</textarea>
+      </label>
+    </section>
+
+    <section aria-labelledby="seeH" class="card flex-[1_1_480px] min-w-0 p-5 sm:p-7 box-border flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="seeH" class="m-0 font-display text-xl font-semibold">What the AI will see</h2>
+        <span class="text-xs text-slate-500">Updates as you type</span>
+      </div>
+      <pre id="pii-preview" class="m-0 flex-1 p-4 rounded-lg bg-slate-900 text-slate-200 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words max-h-[30rem] overflow-y-auto">{{ preview }}</pre>
+    </section>
+  </div>
+
+  <div class="card mt-6 flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+    <div class="flex items-center gap-2.5 text-sm text-slate-600">{{ shield() }} Placeholders like [NAME] and [EMAIL] are all the AI ever gets.</div>
+    <button class="btn-primary w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-[26px] min-h-[48px] rounded-[10px] text-base font-semibold border-0 cursor-pointer">Looks right, analyze {{ arrow() }}</button>
+  </div>
+</form>
 {% endblock %}
 {% block scripts %}
 <script>

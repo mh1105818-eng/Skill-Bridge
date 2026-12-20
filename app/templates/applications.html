@@ -1,52 +1,70 @@
 {% extends "base.html" %}
-{% block title %}Applications · {{ app_name }}{% endblock %}
+{% from "_ui.html" import eyebrow, alert %}
+{% set nav = 'apps' %}
+{% set step_names = {'ready': 'Claim or learn', 'done': 'Tailored resume', 'error': 'Failed'} %}
+{% block title %}Saved applications · {{ app_name }}{% endblock %}
 {% block content %}
-<div class="flex flex-wrap items-baseline justify-between gap-3">
-  <h1 class="text-2xl font-semibold tracking-tight">Applications</h1>
-  <a href="/" class="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white">New analysis</a>
+<div class="flex flex-col gap-6">
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    {{ eyebrow('Your workspace') }}
+    <h1 class="m-0 font-display text-[30px] sm:text-[34px] leading-tight font-bold tracking-[-0.02em]">Saved applications</h1>
+  </div>
+  <a href="/" class="btn btn-primary min-h-[44px] text-sm">New analysis</a>
 </div>
 
-{% if error %}<div class="mt-4 rounded-lg border border-red-200 bg-red-50 text-red-800 px-4 py-3 text-sm" role="alert">{{ error }}</div>{% endif %}
-{% if saved %}<div class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 px-4 py-3 text-sm">Master resume saved.</div>{% endif %}
+{% if error %}{{ alert(error) }}{% endif %}
+{% if saved %}{{ alert('Master resume saved.', 'ok') }}{% endif %}
 
-<section class="mt-6 bg-white rounded-xl border border-slate-200 p-5">
-  <h2 class="font-semibold">Master resume</h2>
-  <p class="text-sm text-slate-600 mt-1">{% if master %}Saved: <strong>{{ master.filename }}</strong>, updated {{ master.updated_at.strftime('%b %d, %Y') }}. Each new application starts from a copy.{% else %}Save the resume you start every application from, so you don't have to upload it each time.{% endif %}</p>
-  <form action="/master-resume" method="post" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-center gap-3">
-    <input type="file" name="resume" accept=".pdf,.docx" required class="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-indigo-700">
-    <button class="rounded-md border border-slate-300 px-3 py-1.5 text-sm">{{ 'Replace' if master else 'Save' }}</button>
+<section id="master" aria-labelledby="masterH" class="card p-5 sm:p-7 flex flex-wrap items-center justify-between gap-5 scroll-mt-6">
+  <div class="flex items-start gap-3.5 min-w-0 flex-[1_1_360px]">
+    <div class="w-10 h-10 rounded-[10px] bg-teal-50 flex items-center justify-center flex-none">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>
+    </div>
+    <div class="min-w-0">
+      <h2 id="masterH" class="m-0 font-display text-xl font-semibold">Master resume</h2>
+      <p class="mt-1 mb-0 text-sm text-slate-600">{% if master %}<strong class="text-slate-900">{{ master.filename }}</strong> · updated {{ master.updated_at.strftime('%b %d, %Y') }}. Every new analysis can start from it.{% else %}Save the resume you start every application from, so you don't have to upload it each time.{% endif %}</p>
+    </div>
+  </div>
+  <form action="/master-resume" method="post" enctype="multipart/form-data" class="flex flex-wrap items-center gap-3">
+    <input type="file" name="resume" accept=".pdf,.docx" required aria-label="Master resume file" class="text-sm max-w-full file:mr-3 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-2 file:text-teal-700 file:font-semibold file:cursor-pointer">
+    <button class="btn">{{ 'Replace' if master else 'Save' }}</button>
   </form>
 </section>
 
-<div class="mt-6 flex gap-2 overflow-x-auto text-sm -mx-4 px-4 sm:mx-0 sm:px-0">
-  <a href="/applications" class="rounded-full px-3 py-1 whitespace-nowrap {{ 'bg-indigo-600 text-white' if not filter else 'bg-white border border-slate-200' }}">All</a>
-  {% for s in STATUSES %}<a href="?status={{ s }}" class="rounded-full px-3 py-1 whitespace-nowrap capitalize {{ 'bg-indigo-600 text-white' if filter == s else 'bg-white border border-slate-200' }}">{{ s }}</a>{% endfor %}
+<div class="flex gap-2 overflow-x-auto text-sm -mx-4 px-4 sm:mx-0 sm:px-0" aria-label="Filter by status">
+  <a href="/applications" class="rounded-full px-3.5 py-1.5 whitespace-nowrap no-underline font-semibold {{ 'bg-teal-700 text-white' if not filter else 'bg-white border border-gray-200 text-slate-700' }}">All</a>
+  {% for s in STATUSES %}<a href="?status={{ s }}" class="rounded-full px-3.5 py-1.5 whitespace-nowrap no-underline capitalize font-semibold {{ 'bg-teal-700 text-white' if filter == s else 'bg-white border border-gray-200 text-slate-700' }}">{{ s }}</a>{% endfor %}
 </div>
 
 {% if apps %}
-<ul class="mt-4 space-y-2">
+<ul class="m-0 p-0 list-none flex flex-col gap-3">
   {% for a in apps %}
-  <li class="bg-white rounded-lg border border-slate-200 p-4 flex flex-wrap items-center gap-3 justify-between">
-    <div class="min-w-0">
-      <a href="/analyze/{{ a.id }}" class="font-medium hover:text-indigo-700 break-words">{{ a.job_title or 'Untitled job' }}</a>
-      <p class="text-sm text-slate-500">{% if a.company %}{{ a.company }} · {% endif %}{{ a.created_at.strftime('%b %d, %Y') }}
-        {% if a.step == 'error' %}· <span class="text-red-700">failed</span>{% elif a.step not in ('ready', 'done') %}· {{ STEPS.get(a.step, a.step) }}{% endif %}</p>
+  <li class="card px-5 py-4 flex flex-wrap items-center gap-4 justify-between">
+    <div class="flex items-center gap-4 min-w-0 flex-[1_1_320px]">
+      <span class="w-14 h-14 flex-none rounded-xl flex items-center justify-center font-display text-xl font-bold {{ 'bg-teal-50 text-teal-700' if a.score is not none else 'bg-slate-100 text-slate-400' }}">{{ a.score|round|int if a.score is not none else '—' }}</span>
+      <div class="min-w-0">
+        <a href="/analyze/{{ a.id }}" class="font-semibold text-slate-900 no-underline hover:text-teal-700 break-words">{{ a.job_title or 'Untitled job' }}</a>
+        <p class="m-0 mt-0.5 text-[13px] text-slate-500">{% if a.company %}{{ a.company }} · {% endif %}{{ a.created_at.strftime('%b %d, %Y') }} ·
+          <span class="{{ 'text-rose-700' if a.step == 'error' else '' }}">{{ step_names.get(a.step, STEPS.get(a.step, a.step)) }}</span>
+          {% if a.job_url %} · <a href="{{ a.job_url }}" target="_blank" rel="noopener noreferrer">Job posting</a>{% endif %}</p>
+      </div>
     </div>
     <div class="flex items-center gap-3">
-      {% if a.score is not none %}<span class="text-lg font-semibold">{{ a.score|round|int }}</span>{% endif %}
       <form action="/applications/{{ a.id }}/status" method="post">
-        <select name="status" onchange="this.form.submit()" aria-label="Status" class="rounded-md border border-slate-300 px-2 py-1 text-sm capitalize">
+        <select name="status" onchange="this.form.submit()" aria-label="Status for {{ a.job_title or 'this application' }}" class="field h-10 w-auto capitalize">
           {% for s in STATUSES %}<option value="{{ s }}" {% if a.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
         </select>
       </form>
-      <form action="/applications/{{ a.id }}/delete" method="post" class="delete-form"><button class="text-sm text-slate-400 hover:text-red-700">Delete</button></form>
+      <form action="/applications/{{ a.id }}/delete" method="post" class="delete-form"><button class="btn border-0 bg-transparent text-slate-500 hover:text-rose-700">Delete</button></form>
     </div>
   </li>
   {% endfor %}
 </ul>
 {% else %}
-<p class="mt-4 bg-white rounded-lg border border-slate-200 p-5 text-sm text-slate-600">No applications{% if filter %} with status “{{ filter }}”{% endif %} yet.</p>
+<div class="card p-6 text-sm text-slate-600">No applications{% if filter %} with status “{{ filter }}”{% endif %} yet. <a href="/">Start an analysis</a>.</div>
 {% endif %}
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -57,8 +75,8 @@
     e.preventDefault();
     b.dataset.armed = '1';
     b.textContent = 'Click again to delete';
-    b.classList.add('text-red-700');
-    setTimeout(() => { delete b.dataset.armed; b.textContent = 'Delete'; b.classList.remove('text-red-700'); }, 4000);
+    b.classList.add('text-rose-700');
+    setTimeout(() => { delete b.dataset.armed; b.textContent = 'Delete'; b.classList.remove('text-rose-700'); }, 4000);
   }));
 </script>
 {% endblock %}

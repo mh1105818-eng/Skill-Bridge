@@ -1,66 +1,161 @@
 {% extends "base.html" %}
+{% from "_ui.html" import steps, eyebrow, alert, arrow, shield %}
+{% set nav = 'new' %}
+{% set mode = form.resume_mode or 'upload' %}
+{% block title %}New analysis · {{ app_name }}{% endblock %}
 {% block content %}
-<div class="grid gap-8 lg:grid-cols-3">
-  <section class="lg:col-span-2">
-    <h1 class="text-2xl font-semibold tracking-tight">Tailor your resume to a job</h1>
-    <p class="text-slate-600 mt-1">See your gaps, prove what you can, and get a resume built only from skills you can back up.</p>
-
-    {% if error %}
-    <div class="mt-4 rounded-lg border border-red-200 bg-red-50 text-red-800 px-4 py-3 text-sm" role="alert">{{ error }}</div>
-    {% endif %}
-
-    <form action="/analyze" method="post" enctype="multipart/form-data" class="mt-6 space-y-5 bg-white rounded-xl border border-slate-200 p-5">
-      <div>
-        <label class="block text-sm font-medium">Your resume</label>
-        <input type="file" name="resume" accept=".pdf,.docx" class="mt-2 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-indigo-700 hover:file:bg-indigo-100">
-        <p class="text-xs text-slate-500 mt-1">PDF or DOCX, up to 5 MB. Scanned PDFs can't be read.</p>
-        {% if master %}
-        <label class="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" name="use_master" value="true" class="rounded"> Use my master resume ({{ master.filename }}) if no file is chosen
-        </label>
-        {% endif %}
-      </div>
-      <div class="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label class="block text-sm font-medium" for="job_title">Job title <span class="text-slate-400 font-normal">(optional)</span></label>
-          <input id="job_title" name="job_title" value="{{ form.job_title or '' }}" class="mt-1 w-full rounded-md border-slate-300 border px-3 py-2 text-sm">
-        </div>
-        <div>
-          <label class="block text-sm font-medium" for="company">Company <span class="text-slate-400 font-normal">(optional)</span></label>
-          <input id="company" name="company" value="{{ form.company or '' }}" class="mt-1 w-full rounded-md border-slate-300 border px-3 py-2 text-sm">
-        </div>
-      </div>
-      <div>
-        <label class="block text-sm font-medium" for="job_text">Job description</label>
-        <textarea id="job_text" name="job_text" rows="12" required minlength="100" placeholder="Paste the full job description here" class="mt-1 w-full rounded-md border-slate-300 border px-3 py-2 text-sm font-mono">{{ form.job_text or '' }}</textarea>
-      </div>
-      <button class="w-full sm:w-auto rounded-md bg-indigo-600 px-5 py-2.5 text-white font-medium hover:bg-indigo-700">Continue</button>
-    </form>
-  </section>
-
-  <aside class="space-y-4">
-    <div class="bg-white rounded-xl border border-slate-200 p-5">
-      <h2 class="font-semibold">How it works</h2>
-      <ol class="mt-3 space-y-2 text-sm text-slate-600 list-decimal list-inside">
-        <li>Check what personal info we'll hide from the AI</li>
-        <li>See your fit score and gaps, with evidence</li>
-        <li>Claim skills you can prove, or add them to a learning plan</li>
-        <li>Review every change before you export</li>
-      </ol>
-    </div>
-    {% if recent %}
-    <div class="bg-white rounded-xl border border-slate-200 p-5">
-      <h2 class="font-semibold">Recent</h2>
-      <ul class="mt-3 divide-y divide-slate-100 text-sm">
-        {% for a in recent %}
-        <li class="py-2 flex justify-between gap-2">
-          <a href="/analyze/{{ a.id }}" class="truncate hover:text-indigo-700">{{ a.job_title or 'Untitled job' }}{% if a.company %} · {{ a.company }}{% endif %}</a>
-          {% if a.score is not none %}<span class="text-slate-500 shrink-0">{{ a.score|round|int }}</span>{% endif %}
-        </li>
-        {% endfor %}
-      </ul>
-    </div>
-    {% endif %}
-  </aside>
+<div class="flex flex-wrap items-end justify-between gap-6 mb-7">
+  <div class="flex-[1_1_520px]">
+    {{ eyebrow('Step 1 of 4') }}
+    <h1 class="m-0 mb-2.5 font-display text-[32px] sm:text-[40px] leading-[1.15] font-bold tracking-[-0.02em]">See how your resume fits this job</h1>
+    <p class="m-0 text-base leading-relaxed text-slate-600 max-w-[620px]">Add your resume and the job description. We show what matches, what's missing, and only ever use skills you can prove.</p>
+  </div>
+  {{ steps(1) }}
 </div>
+
+{% if error %}<div class="mb-6">{{ alert(error) }}</div>{% endif %}
+
+<form id="input-form" action="/analyze" method="post" enctype="multipart/form-data">
+  <input type="hidden" name="resume_mode" id="resume_mode" value="{{ mode }}">
+  <div class="flex flex-wrap gap-6 items-stretch">
+
+    <section aria-labelledby="resumeH" class="card flex-[1_1_480px] min-w-0 p-5 sm:p-7 box-border flex flex-col gap-5">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <h2 id="resumeH" class="m-0 font-display text-xl font-semibold">Your resume</h2>
+        <div role="tablist" aria-label="Resume input" class="seg">
+          <button type="button" role="tab" data-mode="upload" aria-selected="{{ 'true' if mode == 'upload' else 'false' }}">Upload file</button>
+          <button type="button" role="tab" data-mode="paste" aria-selected="{{ 'true' if mode == 'paste' else 'false' }}">Paste text</button>
+          {% if master %}<button type="button" role="tab" data-mode="master" aria-selected="{{ 'true' if mode == 'master' else 'false' }}">Master resume</button>{% endif %}
+        </div>
+      </div>
+
+      <div data-panel="upload" class="flex flex-col gap-3" {% if mode != 'upload' %}hidden{% endif %}>
+        <label id="dropzone" class="dropzone relative flex flex-col items-center justify-center gap-2.5 px-6 py-10 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 text-center cursor-pointer">
+          <svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <span class="text-[15px] font-semibold">Drop your resume here, or <span class="text-teal-700 underline">browse</span></span>
+          <span class="text-[13px] text-slate-500">PDF or DOCX, up to 5 MB. Scanned PDFs can't be read.</span>
+          <input id="resume-file" type="file" name="resume" accept=".pdf,.docx" class="absolute w-px h-px opacity-0">
+        </label>
+        <div id="file-row" class="flex items-center gap-3 px-3.5 py-3 border border-gray-200 rounded-[10px]" hidden>
+          <div class="w-9 h-9 rounded-lg bg-teal-50 flex items-center justify-center flex-none">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p id="file-name" class="m-0 text-sm font-semibold truncate"></p>
+            <p id="file-meta" class="mt-0.5 mb-0 text-xs text-emerald-700"></p>
+          </div>
+          <button type="button" id="file-remove" aria-label="Remove file" class="w-11 h-11 border-0 rounded-lg bg-transparent text-slate-500 hover:bg-slate-100 cursor-pointer flex items-center justify-center">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div data-panel="paste" {% if mode != 'paste' %}hidden{% endif %}>
+        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-slate-700">Resume text
+          <textarea name="resume_paste" rows="10" class="field font-normal min-h-[220px]" placeholder="Paste your whole resume, including job titles, employers and dates">{{ form.resume_paste or '' }}</textarea>
+        </label>
+      </div>
+
+      {% if master %}
+      <div data-panel="master" class="flex items-center gap-3 px-3.5 py-3 border border-gray-200 rounded-[10px]" {% if mode != 'master' %}hidden{% endif %}>
+        <div class="w-9 h-9 rounded-lg bg-teal-50 flex items-center justify-center flex-none">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="m-0 text-sm font-semibold truncate">{{ master.filename }}</p>
+          <p class="mt-0.5 mb-0 text-xs text-emerald-700">Read {{ '{:,}'.format(master.raw_text|length) }} characters · updated {{ master.updated_at.strftime('%b %d, %Y') }}</p>
+        </div>
+        <a href="/applications#master" class="text-[13px] font-semibold text-teal-700">Replace</a>
+      </div>
+      {% endif %}
+
+      <div class="flex items-start gap-3.5 p-4 rounded-xl bg-slate-50 border border-gray-200">
+        <span role="img" aria-label="Always on" class="flex-none w-11 h-[26px] rounded-full bg-teal-700 p-[3px] flex justify-end"><span class="w-5 h-5 rounded-full bg-white"></span></span>
+        <div>
+          <p class="m-0 text-sm font-semibold">Personal info is removed before AI analysis <span class="font-medium text-teal-700">· always on</span></p>
+          <p class="mt-1 mb-0 text-[13px] leading-normal text-slate-600">Your name, email, phone and address are removed before anything is sent to the AI, and put back only in your preview and exported files. You'll check what we found on the next screen.</p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="jdH" class="card flex-[1_1_480px] min-w-0 p-5 sm:p-7 box-border flex flex-col gap-[18px]">
+      <h2 id="jdH" class="m-0 font-display text-xl font-semibold">Job description</h2>
+      <div class="flex flex-wrap gap-3.5">
+        <label class="flex-[1_1_200px] flex flex-col gap-1.5 text-[13px] font-semibold text-slate-700">
+          <span>Job title <span class="font-normal text-slate-500">(optional)</span></span>
+          <input type="text" name="job_title" value="{{ form.job_title or '' }}" class="field font-normal">
+        </label>
+        <label class="flex-[1_1_200px] flex flex-col gap-1.5 text-[13px] font-semibold text-slate-700">
+          <span>Company <span class="font-normal text-slate-500">(optional)</span></span>
+          <input type="text" name="company" value="{{ form.company or '' }}" class="field font-normal">
+        </label>
+      </div>
+      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-slate-700">
+        <span>Job posting link <span class="font-normal text-slate-500">(optional, for your records)</span></span>
+        <input type="url" name="job_url" value="{{ form.job_url or '' }}" placeholder="https://" class="field font-normal">
+      </label>
+      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-slate-700 flex-1">Full job description
+        <textarea name="job_text" rows="9" required minlength="100" class="field font-normal flex-1 min-h-[200px]" placeholder="Paste the full job description here">{{ form.job_text or '' }}</textarea>
+      </label>
+      <p class="m-0 text-xs text-slate-500">Paste everything, including requirements and responsibilities.</p>
+    </section>
+  </div>
+
+  <div class="card mt-6 flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+    <div class="flex items-center gap-2.5 text-sm text-slate-600">{{ shield() }} We never add skills, employers or numbers you didn't give us.</div>
+    <button class="btn-primary w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-[26px] min-h-[48px] rounded-[10px] text-base font-semibold border-0 cursor-pointer">Analyze fit {{ arrow() }}</button>
+  </div>
+</form>
+
+{% if recent %}
+<section aria-labelledby="recentH" class="mt-10">
+  <div class="flex items-baseline justify-between gap-3">
+    <h2 id="recentH" class="m-0 font-display text-lg font-semibold">Recent analyses</h2>
+    <a href="/applications" class="text-sm font-semibold">See all</a>
+  </div>
+  <ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 list-none p-0">
+    {% for a in recent %}
+    <li class="card px-4 py-3.5 flex items-center justify-between gap-3">
+      <a href="/analyze/{{ a.id }}" class="min-w-0 no-underline text-slate-900 hover:text-teal-700">
+        <span class="block font-semibold truncate">{{ a.job_title or 'Untitled job' }}</span>
+        <span class="block text-[13px] text-slate-500 truncate">{{ a.company or '—' }}</span>
+      </a>
+      {% if a.score is not none %}<span class="font-display text-xl font-bold text-teal-700">{{ a.score|round|int }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  const modeInput = document.getElementById('resume_mode');
+  document.querySelectorAll('[role=tab][data-mode]').forEach(tab => tab.addEventListener('click', () => {
+    const mode = tab.dataset.mode;
+    modeInput.value = mode;
+    document.querySelectorAll('[role=tab][data-mode]').forEach(t => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+    document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== mode);
+  }));
+
+  const fileInput = document.getElementById('resume-file');
+  const zone = document.getElementById('dropzone');
+  const row = document.getElementById('file-row');
+  function showFile() {
+    const f = fileInput.files[0];
+    row.hidden = !f;
+    zone.hidden = !!f;
+    if (!f) return;
+    document.getElementById('file-name').textContent = f.name;
+    const big = f.size > 5 * 1024 * 1024;
+    const meta = document.getElementById('file-meta');
+    meta.textContent = (f.size / 1024).toFixed(0) + ' KB' + (big ? ' · larger than 5 MB, please choose a smaller file' : ' · ready to analyze');
+    meta.className = 'mt-0.5 mb-0 text-xs ' + (big ? 'text-rose-700' : 'text-emerald-700');
+  }
+  fileInput.addEventListener('change', showFile);
+  document.getElementById('file-remove').addEventListener('click', () => { fileInput.value = ''; showFile(); zone.focus(); });
+  ['dragenter', 'dragover'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('drag'); }));
+  zone.addEventListener('drop', ev => { if (ev.dataTransfer.files.length) { fileInput.files = ev.dataTransfer.files; showFile(); } });
+  showFile();
+</script>
 {% endblock %}

@@ -46,12 +46,14 @@ TASKS = {
     ),
     "roadmap": (
         "For each skill the candidate chose to learn, give a practical plan: why it matters for this "
-        "job, 3-5 concrete steps, one portfolio project idea that would prove it, and an estimate in weeks."
+        "job, 3-5 concrete topics to learn, one mini-project that would prove it, an estimate in weeks, "
+        "and interview_tip: one honest sentence the candidate could say about it while still learning."
     ),
     "kit": (
         "Write an application kit from the final resume: a cover letter under 300 words, a recruiter "
-        "message under 80 words, and 5 interview talking points. Use only facts from the resume. "
-        "Sign off with [NAME]."
+        "message under 80 words, and 4-6 likely interview_questions. Mark each question kind='strength' "
+        "if the resume supports it, or kind='gap' if it is about a skill in learn_skills. Use only facts "
+        "from the resume. Sign off with [NAME]."
     ),
 }
 
